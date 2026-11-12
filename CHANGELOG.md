@@ -15,6 +15,12 @@ any add-on file you use, such as `compose.lan.yaml`), then `docker compose pull 
   says it next to the version. The sidecar asks GitHub once a day; switch it off on the dashboard, or with
   `MTXUI_UPDATE_CHECK=off`. See [Upgrading](docs/upgrading.md#knowing-when-there-is-a-new-version).
 
+### Security
+
+- **Go 1.27.4** for the sidecar, with security fixes in `net/http` among others, and golang.org/x/net v0.62.0 (with
+  crypto, sys, sync and text).
+- seroval 1.7.7 in the web app (two moderate advisories in 1.6.8; the app never serializes untrusted input with it).
+
 ## [1.4.0] - 2026-10-25
 
 ### New
