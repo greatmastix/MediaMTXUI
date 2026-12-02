@@ -33,6 +33,7 @@ type AccountInfo struct {
 	StepUpOptOut      bool          `json:"stepUpOptOut"`
 	VerifiedAt        *time.Time    `json:"verifiedAt"`
 	StepUpDue         bool          `json:"stepUpDue"` // an admin-level change would ask now
+	SSO               *AccountSSO   `json:"sso,omitempty"`
 }
 
 // PasskeyInfo describes a passkey; never its key.
@@ -66,6 +67,9 @@ func (s *Server) accountInfo(r *http.Request) (AccountInfo, error) {
 	if !cur.session.VerifiedAt.IsZero() {
 		v := cur.session.VerifiedAt
 		info.VerifiedAt = &v
+	}
+	if s.d.SSO != nil {
+		info.SSO = s.accountSSO(ctx, u)
 	}
 	for _, k := range keys {
 		info.Passkeys = append(info.Passkeys, PasskeyInfo{ID: k.ID, Name: k.Name, CreatedAt: k.CreatedAt, LastUsedAt: k.LastUsedAt})

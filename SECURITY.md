@@ -34,8 +34,10 @@ These are the properties a report would break; each is enforced by tests or stat
 - Secrets are generated on the first start and stored in the state volume (mode 600). Tokens and keys never travel
   in the URLs of requests to the UI, since URLs end up in logs (a reverse proxy's access log, the sidecar's request
   log), with two exceptions that come with the protocols: MediaMTX's HLS session id (`?session=`, bound to the
-  viewer's address), and the session URL a WHIP or WHEP client gets back (`/rtc-session/<id>`), which is all a
-  request needs to change or end that session while it lasts.
+  viewer's address), the session URL a WHIP or WHEP client gets back (`/rtc-session/<id>`), which is all a
+  request needs to change or end that session while it lasts, and, with single sign-on set up, the code and state in
+  the identity provider's callback (`/sso/callback`), which work once, only for the browser that started the sign-in,
+  and only with a key that never leaves the sidecar.
 - The sidecar's own log never contains passwords or stream keys (MediaMTX's log can: see below).
 - State-changing requests to the UI and its API must come from the UI's own origin with a CSRF token; every change
   is in the audit log, which cannot be edited. The WHIP and WHEP endpoints for encoders and players (`/whip/`,

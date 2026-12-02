@@ -1,0 +1,27 @@
+# The e2e stack's throwaway OpenID Connect provider (Dex, DEX_IMAGE in deploy/tools.env) for the sso spec. It signs
+# people in without passwords: two mock connectors, each one fixed identity ("Alice" and "Mallory", different subjects),
+# chosen by a button on Dex's page. The UI is its one client: public (no secret), PKCE, the e2e sidecar's callback.
+issuer: http://idp.mtxe2e.test:5556/dex
+storage:
+  type: memory
+web:
+  http: 0.0.0.0:5556
+logger:
+  level: info
+oauth2:
+  skipApprovalScreen: true
+  pkce:
+    enforce: true
+connectors:
+  - type: mockCallback
+    id: alice
+    name: Alice
+  - type: mockCallback
+    id: mallory
+    name: Mallory
+staticClients:
+  - id: mtxui
+    name: MediaMTX UI
+    public: true
+    redirectURIs:
+      - http://ui.mtxe2e.test:9080/sso/callback

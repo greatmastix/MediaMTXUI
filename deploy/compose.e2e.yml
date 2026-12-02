@@ -8,6 +8,7 @@ services:
     networks:
       mtx:
         aliases: [ui.mtxe2e.test]
+      idp: {} # the sso spec's provider, on a network of its own (netguard refuses the stack's)
     environment:
       MTXUI_PUBLIC_URL: http://ui.mtxe2e.test:9080
       MTXUI_PUBLIC_HOST: mediamtx
@@ -99,6 +100,23 @@ services:
     pids_limit: 128
     depends_on: [pebble, sidecar]
 
+  # The sso spec's OpenID Connect provider (deploy/dev/dex.yaml): only the sidecar and the browser reach it, on the
+  # idp network, which is not the stack's (netguard refuses issuers there) and a private one (so plain http is allowed).
+  dex:
+    image: ${DEX_IMAGE:?}
+    entrypoint: ["dex", "serve", "/etc/dex/config.yaml"]
+    user: "10002:10002"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      idp:
+        aliases: [idp.mtxe2e.test]
+    volumes:
+      - ./dev/dex.yaml:/etc/dex/config.yaml:ro
+    mem_limit: 128m
+    pids_limit: 64
+
   playwright:
     profiles: [e2e]
     image: ${PLAYWRIGHT_IMAGE:?}
@@ -126,12 +144,18 @@ services:
     shm_size: 2gb
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    networks: [mtx]
+    networks: [mtx, idp]
     mem_limit: 6g # six workers, each a Chromium with live video (playwright.config.ts)
     pids_limit: 4096
     depends_on:
       sidecar:
         condition: service_healthy
+
+networks:
+  idp:
+    ipam:
+      config:
+        - subnet: 172.29.45.0/24
 
 volumes:
   data-recordings:

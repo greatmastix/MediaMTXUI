@@ -27,6 +27,7 @@ import (
 	"mtxui/internal/probe"
 	"mtxui/internal/settings"
 	"mtxui/internal/setup"
+	"mtxui/internal/sso"
 	"mtxui/internal/store"
 )
 
@@ -51,6 +52,7 @@ type Deps struct {
 	Logs     *logs.Hub        // the log viewer's live tails and the sidecar's own recent lines
 	Watch    *liveproxy.Proxy // the live view's HLS and WHEP proxies
 	Exposure *portgate.Client // exposure control: desired.json out, mtx-portgate's status in
+	SSO      *sso.Client      // sign-in with an OpenID Connect provider (D15), when an admin sets one up
 	Proxy    http.Handler     // the MediaMTX API proxy; it sees paths with /api/mtx stripped
 	MTXAuth  http.Handler     // MediaMTX's authentication callback
 	UI       http.Handler     // the embedded single-page app

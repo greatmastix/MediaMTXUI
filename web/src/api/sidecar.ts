@@ -13,7 +13,20 @@ export const healthSchema = z.object({
 })
 export type Health = z.infer<typeof healthSchema>
 
-const setupStatusSchema = z.object({ required: z.boolean(), passkeys: z.boolean().optional() })
+const setupStatusSchema = z.object({
+  required: z.boolean(),
+  passkeys: z.boolean().optional(),
+  /** Sign-in with SSO is on (absent while it is not set up or off). */
+  sso: z.boolean().optional(),
+  /** The SSO sign-in button's text, when an admin set one ("Login with example.com"). */
+  ssoButton: z.string().optional(),
+})
+
+/** The SSO sign-in button's text: what the admin set, or "Sign in with SSO". */
+export function ssoButtonText(text: string | undefined) {
+  const t = text?.trim() ?? ''
+  return t === '' ? 'Sign in with SSO' : t
+}
 
 export const sessionSchema = z.object({
   user: z.object({
@@ -116,6 +129,38 @@ export async function loginPasskey(
       credential,
     }),
   )
+}
+
+// Single sign-on: the browser goes to the provider with the URL begin returns and comes back to /sso/callback, which
+// hands the provider's code and state to finish.
+
+const ssoBeginSchema = z.object({ url: z.url({ protocol: /^https?$/ }) })
+
+/** Starts a sign-in with SSO; returnTo is the path to come back to. */
+export const ssoBegin = (returnTo: string) =>
+  request('POST', '/api/v1/auth/sso/begin', ssoBeginSchema, { returnTo })
+
+/** Starts linking the signed-in account to SSO. */
+export const ssoLink = (returnTo: string) =>
+  request('POST', '/api/v1/account/sso/link', ssoBeginSchema, { returnTo })
+
+/** Starts "Confirm it's you" with SSO. */
+export const ssoStepUp = (returnTo: string) =>
+  request('POST', '/api/v1/auth/step-up/sso', ssoBeginSchema, { returnTo })
+
+const ssoFinishSchema = z.object({
+  purpose: z.enum(['login', 'link', 'step-up']),
+  returnTo: z.string(),
+  session: sessionSchema.optional(),
+  verifiedAt: z.string().optional(),
+})
+export type SSOFinish = z.infer<typeof ssoFinishSchema>
+
+/** Completes a flow with what the provider sent back. */
+export async function ssoFinish(body: { state: string; code: string; error: string }) {
+  const res = await request('POST', '/api/v1/auth/sso/finish', ssoFinishSchema, body)
+  if (res.session) remember(res.session)
+  return res
 }
 
 export async function logout() {

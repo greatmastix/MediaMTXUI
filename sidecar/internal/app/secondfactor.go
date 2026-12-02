@@ -48,6 +48,7 @@ type authFlows struct {
 	tickets    map[string]*ticket
 	ceremonies map[string]ceremony
 	totpSetups map[int64]totpSetup
+	sso        map[string]ssoFlow // by state
 	once       sync.Once
 	wa         *webauthn.WebAuthn
 	waErr      error
@@ -75,6 +76,7 @@ type totpSetup struct {
 func (f *authFlows) init() {
 	if f.tickets == nil {
 		f.tickets, f.ceremonies, f.totpSetups = map[string]*ticket{}, map[string]ceremony{}, map[int64]totpSetup{}
+		f.sso = map[string]ssoFlow{}
 	}
 }
 
@@ -93,6 +95,11 @@ func (f *authFlows) sweep(now time.Time) {
 	for k, t := range f.totpSetups {
 		if now.After(t.expires) {
 			delete(f.totpSetups, k)
+		}
+	}
+	for k, t := range f.sso {
+		if now.After(t.expires) {
+			delete(f.sso, k)
 		}
 	}
 }
@@ -290,6 +297,11 @@ func (s *Server) loginCode(w http.ResponseWriter, r *http.Request) {
 	}
 	audit.Set(ctx, "", u.Username, nil)
 	audit.Actor(ctx, u.Username, &u.ID)
+	if s.ssoReplaces(ctx, u) {
+		audit.Set(ctx, "", "", map[string]any{"result": "sso required"})
+		writeError(w, http.StatusForbidden, "sso_required", ssoRequiredMessage)
+		return
+	}
 	// Wrong codes count per account (not only per ticket): whoever has the password cannot get fresh tickets to
 	// keep guessing codes.
 	attempt, wait := s.lockout.Begin(auth.AccountKey(u.ID))
@@ -400,6 +412,11 @@ func (s *Server) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 	if err == nil && who.u.Disabled {
 		err = errors.New("the account is disabled")
 	}
+	if err == nil && s.ssoReplaces(ctx, who.u) {
+		audit.Set(ctx, "", who.u.Username, map[string]any{"result": "sso required"})
+		writeError(w, http.StatusForbidden, "sso_required", ssoRequiredMessage)
+		return
+	}
 	if err != nil {
 		audit.Set(ctx, "", "", map[string]any{"result": "failed"})
 		s.d.Log.Info("passkey sign-in refused", "err", err)
@@ -452,6 +469,11 @@ func (s *Server) stepUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audit.Set(ctx, "auth.step_up", cur.user.Username, nil)
+	if s.ssoReplaces(ctx, cur.user) {
+		audit.Set(ctx, "", "", map[string]any{"result": "sso required"})
+		writeError(w, http.StatusForbidden, "sso_required", "Your account confirms with SSO.")
+		return
+	}
 	attempt, ok := s.accountAttempt(w, cur.user.ID)
 	if !ok {
 		return
@@ -529,6 +551,11 @@ func (s *Server) stepUpPasskeyFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audit.Set(ctx, "auth.step_up", cur.user.Username, map[string]any{"with": "passkey"})
+	if s.ssoReplaces(ctx, cur.user) {
+		audit.Set(ctx, "", "", map[string]any{"result": "sso required"})
+		writeError(w, http.StatusForbidden, "sso_required", "Your account confirms with SSO.")
+		return
+	}
 	wa, err := s.webAuthn()
 	c, ok := s.takeCeremony(body.ID, "step-up", cur.user.ID)
 	if err != nil || !ok {

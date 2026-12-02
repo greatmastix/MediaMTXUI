@@ -65,8 +65,9 @@ type Person struct {
 	JoinExpires *time.Time     `json:"joinExpires"`
 	Streams     []StreamOwnerR `json:"streams"`
 	CreatedAt   time.Time      `json:"createdAt"`
-	TOTP        bool           `json:"totp"`     // an authenticator app is set up
-	Passkeys    int            `json:"passkeys"` // passkeys registered
+	TOTP        bool           `json:"totp"`          // an authenticator app is set up
+	Passkeys    int            `json:"passkeys"`      // passkeys registered
+	SSO         string         `json:"sso,omitempty"` // "active" (signs in with SSO only), "detached" (linked under other settings or while off), or empty
 }
 
 // StreamOwnerR is a stream a person owns.
@@ -83,6 +84,12 @@ func (s *Server) usersList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	streams, _ := s.d.Store.Streams(ctx)
+	links, _ := s.d.Store.SSOLinks(ctx)
+	cfg, _ := s.ssoConfig(ctx)
+	linkOf := map[int64]store.SSOLink{}
+	for _, l := range links {
+		linkOf[l.UserID] = l
+	}
 	out := make([]Person, 0, len(users))
 	for _, u := range users {
 		p := Person{
@@ -91,6 +98,12 @@ func (s *Server) usersList(w http.ResponseWriter, r *http.Request) {
 		}
 		if keys, err := s.d.Store.Passkeys(ctx, u.ID); err == nil {
 			p.Passkeys = len(keys)
+		}
+		if l, ok := linkOf[u.ID]; ok {
+			p.SSO = "detached"
+			if l.Active(cfg) {
+				p.SSO = "active"
+			}
 		}
 		if p.Pending {
 			p.JoinExpires, _ = s.d.Store.JoinCodeExpiry(ctx, u.ID)
@@ -406,6 +419,12 @@ func (s *Server) join(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		audit.Set(ctx, "user.join", "", map[string]any{"result": "unknown code"})
 		writeError(w, http.StatusUnauthorized, "invalid_code", "This join code is wrong, used or expired. Ask for a new one.")
+		return
+	}
+	// A reset code for a linked account would sign them in with a password: refused, the code stays unused.
+	if s.ssoReplaces(ctx, u) {
+		audit.Set(ctx, "user.join", u.Username, map[string]any{"result": "sso required"})
+		writeError(w, http.StatusForbidden, "sso_required", ssoRequiredMessage)
 		return
 	}
 	if err := auth.ValidatePassword(body.Password, u.Username); err != nil {

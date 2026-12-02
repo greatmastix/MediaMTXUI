@@ -37,6 +37,8 @@ import (
 	"mtxui/internal/probe"
 	"mtxui/internal/settings"
 	"mtxui/internal/setup"
+	"mtxui/internal/sso"
+	"mtxui/internal/sso/ssotest"
 	"mtxui/internal/store"
 	"mtxui/internal/webui"
 )
@@ -79,6 +81,7 @@ type harness struct {
 	mu       sync.Mutex
 	cookie   string
 	csrf     string
+	ssoFlow  string // the browser's SSO flow cookie
 }
 
 func newHarness(t *testing.T, env map[string]string, params auth.Params) *harness {
@@ -169,6 +172,7 @@ func newHarness(t *testing.T, env map[string]string, params auth.Params) *harnes
 		Playback: &mtxconf.APIClient{Base: h.mtx.URL, Principal: principal{}},
 		Watch:    liveproxy.New(h.mtx.URL, h.mtx.URL, mtxauth.NewViewers()),
 		Exposure: h.exposure,
+		SSO:      sso.New(ssotest.Loopback{}, origin),
 		Proxy: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			h.mu.Lock()
 			h.proxied = append(h.proxied, r)
@@ -226,6 +230,9 @@ func (h *harness) do(method, path string, body any, opts ...reqOpt) *httptest.Re
 		req.AddCookie(&http.Cookie{Name: "__Host-mtxui_session", Value: h.cookie})
 		req.Header.Set(auth.CSRFHeader, h.csrf)
 	}
+	if h.ssoFlow != "" {
+		req.AddCookie(&http.Cookie{Name: ssoCookieS, Value: h.ssoFlow})
+	}
 	for _, o := range opts {
 		o(req)
 	}
@@ -234,6 +241,9 @@ func (h *harness) do(method, path string, body any, opts ...reqOpt) *httptest.Re
 	for _, c := range rec.Result().Cookies() {
 		if c.Name == "__Host-mtxui_session" {
 			h.cookie = c.Value
+		}
+		if c.Name == ssoCookieS {
+			h.ssoFlow = c.Value
 		}
 	}
 	if m := decode(rec); m["csrfToken"] != nil {

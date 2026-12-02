@@ -7,6 +7,8 @@
 //	mtxui credential list [--json]
 //	mtxui credential revoke --name NAME
 //	mtxui reset-password --username NAME                     a one-time join code that sets a new password
+//	mtxui sso status                                         whether sign-in with SSO is on, and who is linked
+//	mtxui sso disable                                        switch SSO off: everyone's stored password works again
 //
 // Exit codes: 0 success, 1 failure, 2 usage error, 3 already done (setup completed, credential exists).
 package cli
@@ -19,6 +21,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -330,4 +333,82 @@ func when(t *time.Time, none string) string {
 		return none
 	}
 	return t.UTC().Format(time.RFC3339)
+}
+
+// SSO is the break-glass for single sign-on (D15): `mtxui sso disable` switches it off, so linked people sign in
+// with their stored password (and second factors) again, for when the identity provider is down or misconfigured.
+// It keeps the provider's settings and every link: switching SSO on again on People restores them.
+func SSO(ctx context.Context, c Core, args []string, io IO) int {
+	usage := func() int {
+		fmt.Fprintln(io.Err, "usage: mtxui sso status|disable")
+		return exitUsage
+	}
+	if len(args) != 1 {
+		return usage()
+	}
+	st := c.Setup.Store
+	cfg, err := st.SSOConfig(ctx)
+	if err != nil {
+		fmt.Fprintln(io.Err, err)
+		return exitFailed
+	}
+	switch args[0] {
+	case "status":
+		links, err := st.SSOLinks(ctx)
+		if err != nil {
+			fmt.Fprintln(io.Err, err)
+			return exitFailed
+		}
+		state := "off"
+		if cfg.Enabled {
+			state = "on"
+		}
+		if cfg.Issuer == "" {
+			fmt.Fprintln(io.Out, "Sign-in with SSO is not set up.")
+		} else {
+			button := ""
+			if cfg.ButtonText != "" {
+				button = ", button " + strconv.Quote(cfg.ButtonText)
+			}
+			fmt.Fprintf(io.Out, "Sign-in with SSO is %s (issuer %s, client %s%s).\n", state, cfg.Issuer, cfg.ClientID, button)
+		}
+		tw := tabwriter.NewWriter(io.Out, 0, 4, 2, ' ', 0)
+		if len(links) > 0 {
+			fmt.Fprintln(tw, "USERNAME\tLINK\tLINKED")
+		}
+		for _, l := range links {
+			name := fmt.Sprintf("(user %d)", l.UserID)
+			if u, err := st.UserByID(ctx, l.UserID); err == nil {
+				name = u.Username
+			}
+			kind := "detached (made under other settings)"
+			if l.Active(cfg) {
+				kind = "active: signs in with SSO only"
+			} else if l.Issuer == cfg.Issuer && l.ClientID == cfg.ClientID {
+				kind = "inactive while SSO is off"
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\n", name, kind, l.LinkedAt.UTC().Format("2006-01-02 15:04 UTC"))
+		}
+		_ = tw.Flush()
+		return exitOK
+	case "disable":
+		was, err := st.DisableSSO(ctx)
+		if err != nil {
+			fmt.Fprintln(io.Err, err)
+			return exitFailed
+		}
+		if !was {
+			fmt.Fprintln(io.Out, "Sign-in with SSO is already off.")
+			return exitOK
+		}
+		c.Audit.Record(ctx, store.AuditEvent{
+			Actor: "cli", Action: "sso.settings", Target: cfg.Issuer,
+			Details: map[string]any{"from": map[string]any{"enabled": true}, "to": map[string]any{"enabled": false}, "via": "mtxui sso disable"},
+		})
+		fmt.Fprintln(io.Out, "Sign-in with SSO is off. Everyone signs in with their own password (and second factor) again;")
+		fmt.Fprintln(io.Out, "links and settings are kept. An admin switches it on again on People, under Single sign-on.")
+		return exitOK
+	default:
+		return usage()
+	}
 }

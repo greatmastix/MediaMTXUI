@@ -31,6 +31,23 @@ the container from the stack network's gateway: the override pins the network to
 `172.29.42.1`. If that subnet is taken on your host, set `MTX_SUBNET` and `TRUSTED_PROXIES` in `.env`. The dashboard
 warns when requests arrive in a way that does not match `DOMAIN` (wrong host, plain HTTP).
 
+## Single sign-on
+
+[Single sign-on](people.md#single-sign-on) needs nothing from the proxy. The redirect URI to register at your
+identity provider is `https://DOMAIN/sso/callback`, built from `DOMAIN` (the sidecar's `MTXUI_PUBLIC_URL`), so it
+matches what browsers open only when `DOMAIN` does.
+
+Two things to know:
+
+- **The sidecar connects to the provider itself**, from inside its container: to read the provider's settings and
+  keys, and to redeem each sign-in. If the provider runs on the same host behind the same proxy (say
+  `https://id.example.com`), that connection goes from the container to the host's public address, port 443: the
+  host's firewall must allow it. A provider on your local network may also be given by its private address over
+  plain `http://`. The server itself (loopback) and the stack's own network are always refused.
+- **The callback URL holds the sign-in's code and state**, so the proxy's access log records them (as it records
+  every URL). They work once, only in the browser that started the sign-in, and only together with a key that never
+  leaves the sidecar; by the time anyone reads the log they are spent.
+
 ## Caddy
 
 ```

@@ -114,8 +114,16 @@ func (s *Server) setupStatus(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", "Cannot read the setup state.")
 		return
 	}
-	// Passkeys: whether the sign-in page offers "Sign in with a passkey".
-	writeJSON(w, http.StatusOK, map[string]bool{"required": required, "passkeys": s.d.Settings.Passkeys})
+	// Passkeys: whether the sign-in page offers "Sign in with a passkey"; sso likewise "Sign in with SSO", and
+	// ssoButton that button's text when an admin set one (only when it is on: otherwise the answer is as before).
+	out := map[string]any{"required": required, "passkeys": s.d.Settings.Passkeys}
+	if s.ssoOn(r.Context()) {
+		out["sso"] = true
+		if cfg, err := s.ssoConfig(r.Context()); err == nil && cfg.ButtonText != "" {
+			out["ssoButton"] = cfg.ButtonText
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) setupComplete(w http.ResponseWriter, r *http.Request) {
@@ -259,6 +267,14 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	attempt.Succeed()
+	// A linked account signs in with SSO only. Said only after the right password, so it reveals nothing about which
+	// usernames exist or are linked.
+	if s.ssoReplaces(ctx, user) {
+		audit.Actor(ctx, user.Username, &user.ID)
+		audit.Set(ctx, "", "", map[string]any{"result": "sso required"})
+		writeError(w, http.StatusForbidden, "sso_required", ssoRequiredMessage)
+		return
+	}
 	if user.TOTPEnc != "" {
 		// The authenticator app's code comes next (POST /v1/auth/login/code): no session before it.
 		ticket, err := s.newTicket(user.ID)

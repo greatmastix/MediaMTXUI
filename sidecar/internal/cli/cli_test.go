@@ -162,3 +162,49 @@ func TestResetPassword(t *testing.T) {
 		t.Errorf("disabled account: %d %q", code, errs)
 	}
 }
+
+// The break-glass: `mtxui sso disable` switches SSO off (audited as cli), keeping its settings and links; status says
+// who is linked and how.
+func TestSSO(t *testing.T) {
+	c, st := newCore(t)
+	ctx := context.Background()
+	for _, args := range [][]string{nil, {"nope"}, {"status", "x"}} {
+		if code, _, _ := run(SSO, c, "", args...); code != exitUsage {
+			t.Errorf("%v: %d", args, code)
+		}
+	}
+	if code, out, _ := run(SSO, c, "", "status"); code != exitOK || !strings.Contains(out, "not set up") {
+		t.Errorf("status before: %d %q", code, out)
+	}
+	if code, out, _ := run(SSO, c, "", "disable"); code != exitOK || !strings.Contains(out, "already off") {
+		t.Errorf("disable while off: %d %q", code, out)
+	}
+	u, err := st.CreateUser(ctx, "admin", "$argon2id$x", "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := store.SSOConfig{Issuer: "https://id.example.com", ClientID: "mtx", Enabled: true}
+	_ = st.SetSSOConfig(ctx, cfg)
+	_ = st.LinkSSO(ctx, store.SSOLink{UserID: u.ID, Issuer: cfg.Issuer, ClientID: cfg.ClientID, Subject: "s"})
+	if code, out, _ := run(SSO, c, "", "status"); code != exitOK || !strings.Contains(out, "is on") || !strings.Contains(out, "admin") ||
+		!strings.Contains(out, "SSO only") {
+		t.Errorf("status: %d %q", code, out)
+	}
+	if code, out, _ := run(SSO, c, "", "disable"); code != exitOK || !strings.Contains(out, "is off") {
+		t.Fatalf("disable: %d %q", code, out)
+	}
+	got, _ := st.SSOConfig(ctx)
+	if got.Enabled || got.Issuer != cfg.Issuer || got.ClientID != cfg.ClientID {
+		t.Errorf("settings after disable %+v", got)
+	}
+	if l, err := st.SSOLinkOf(ctx, u.ID); err != nil || l.Active(got) {
+		t.Errorf("link after disable %+v %v", l, err)
+	}
+	events, _ := st.ListAudit(ctx, 1)
+	if len(events) != 1 || events[0].Actor != "cli" || events[0].Action != "sso.settings" {
+		t.Errorf("audit %+v", events)
+	}
+	if code, out, _ := run(SSO, c, "", "status"); code != exitOK || !strings.Contains(out, "is off") || !strings.Contains(out, "inactive") {
+		t.Errorf("status after: %d %q", code, out)
+	}
+}

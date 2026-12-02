@@ -103,6 +103,35 @@ func (g *Guard) CheckHost(ctx context.Context, host string) error {
 	return nil
 }
 
+// Resolve checks host like CheckHost and returns its addresses, for a dialer that connects to exactly the addresses
+// that were checked (no second lookup between the check and the connection).
+func (g *Guard) Resolve(ctx context.Context, host string) ([]netip.Addr, error) {
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	if a, err := netip.ParseAddr(host); err == nil {
+		if err := g.CheckAddr(a); err != nil {
+			return nil, err
+		}
+		return []netip.Addr{a.Unmap()}, nil
+	}
+	if host == "" || strings.ContainsAny(host, "$%") {
+		return nil, errors.New("the address has no usable host")
+	}
+	if name := strings.ToLower(strings.TrimSuffix(host, ".")); name == "localhost" || strings.HasSuffix(name, ".localhost") {
+		return nil, fmt.Errorf("%s is loopback", host)
+	}
+	addrs, err := g.resolve(ctx, host)
+	if err != nil || len(addrs) == 0 {
+		return nil, fmt.Errorf("%s cannot be resolved from the stack", host)
+	}
+	for i, a := range addrs {
+		if err := g.CheckAddr(a); err != nil {
+			return nil, fmt.Errorf("%s resolves to %w", host, err)
+		}
+		addrs[i] = a.Unmap()
+	}
+	return addrs, nil
+}
+
 // Source types (MediaMTX v1.21.2): pulled over the network, listened on, or not a URL at all.
 var (
 	pullSchemes = map[string]bool{
