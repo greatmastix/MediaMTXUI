@@ -121,7 +121,8 @@ apart.
 - **Configuration** of MediaMTX with guided setups and every setting, a raw YAML editor and the full history of every
   change. Every config is validated before MediaMTX sees it, and edits touch only the lines they change.
 - **People and roles** (admin, operator, viewer, streamer), invitations by one-time join code, authenticator apps and
-  passkeys, "confirm it's you" before admin-level changes, and an **audit log** of everything anyone changed.
+  passkeys, optional **sign-in with SSO** (OpenID Connect), "confirm it's you" before admin-level changes, and an
+  **audit log** of everything anyone changed.
 - **Logs** of MediaMTX and the UI, live and searchable, and **backups**: encrypted with your passphrase, daily and on
   demand, restorable on a fresh server.
 - Runs on **amd64 and ARM** (arm64, armv7: a Raspberry Pi will do).

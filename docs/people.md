@@ -1,8 +1,8 @@
 # People and access
 
 This page covers who can sign in to MediaMTX UI and what each person may do: the four roles, inviting people,
-resetting passwords, your own account (password, authenticator app, passkeys, sessions), the "Confirm it's you"
-prompt, sign-in protection, and stream credentials. Most of it is for admins; the [Your account](#your-account)
+resetting passwords, your own account (password, authenticator app, passkeys, sessions), optional single sign-on, the
+"Confirm it's you" prompt, sign-in protection, and stream credentials. Most of it is for admins; the [Your account](#your-account)
 section is for everyone.
 
 **Short version for admins:** open **People**, press **Invite**, pick a role and pass on the one-time join code. The
@@ -185,17 +185,78 @@ out** ends one session; **Sign out everywhere else** ends all but the one you ar
 A session ends after 12 hours without use, and 7 days after sign-in however active you are. Admins can change both
 with `MTXUI_SESSION_IDLE_TIMEOUT` and `MTXUI_SESSION_MAX_AGE` (see [Sidecar configuration](config.md)).
 
+## Single sign-on
+
+Optional, and off until an admin sets it up. If you run an OpenID Connect identity provider (Pocket ID, Authentik,
+Keycloak, Dex and the like), people can sign in with it instead of a password. Nothing else changes: nobody is created
+by it, roles and stream ownership stay here, and everyone who does not link their account signs in as before.
+
+### Setting it up (admins)
+
+1. At your provider, add a **public** client (no client secret; authorization code with PKCE) and register this
+   redirect URI, which **People → Single sign-on** shows with a copy button:
+   `https://your-domain/sso/callback`. If your provider can limit a client to a group, limit it to the people who
+   should use this UI.
+2. On **People**, open **Single sign-on**, enter the provider's **Issuer URL** (for Pocket ID, its address, such as
+   `https://id.example.com`) and the **Client ID**, tick **Offer "Sign in with SSO"** and press **Save**. You confirm
+   it's you first, if you have not in the last hour. The sidecar reads the provider's settings before saving, so a
+   mistyped issuer is refused there.
+
+The issuer must be an `https://` address. A provider on your own network (a private address) may use plain
+`http://`. The sidecar connects to the provider itself (to read its settings and keys and to redeem the sign-in), so
+it must be reachable from the server; the server itself and the stack's own network are refused, as for every
+address the sidecar connects to.
+
+### Linking your account
+
+On your **Account** page, **Single sign-on** shows **Link with SSO**. Press it, sign in at the provider, and you come
+back signed in with SSO. From then on:
+
+- SSO is the only way you sign in. The sign-in page's **Sign in with SSO** button takes you to the provider. Your
+  password is refused ("This account signs in with SSO"), and so are your passkeys, your authenticator app and a
+  reset code.
+- "Confirm it's you" sends you to the provider too (**Continue with SSO**); you come back to the same page and make
+  the change again.
+- Every other session of yours that did not start with SSO ends.
+- Nothing is deleted: your password, authenticator app and passkeys stay, and work again if you **Unlink**.
+
+Each identity at the provider can be linked to one person here. An identity nobody linked is refused ("This SSO
+account is not linked to anyone here").
+
+### Unlinking, and when the provider fails
+
+On **People**, a person who signs in with SSO is marked **SSO**. Under **Edit**, **Unlink SSO** (with "Confirm it's
+you") gives them their password back. Everyone can also unlink themselves on the Account page.
+
+A link counts only while SSO is on, with the issuer and client ID it was made with. Changing either on **People**
+detaches everyone (they sign in with their password until they link again), which the panel warns about. Switching
+SSO back on, or to the settings a link was made with, signs out the password sessions of the people whose links
+count again.
+
+If the provider is down or misconfigured and nobody can sign in as an admin, switch SSO off on the server, in the
+folder with `compose.yaml`:
+
+```bash
+docker compose exec sidecar /mtxui sso disable
+```
+
+Everyone then signs in with their own password (and second factor) again; the settings and links are kept, and an
+admin switches SSO back on under **People → Single sign-on**. `docker compose exec sidecar /mtxui sso status` shows
+whether it is on and who is linked. Both are recorded in the audit log as `cli`.
+
 ## "Confirm it's you"
 
 For admin-level changes, the UI asks admins to prove again who they are when the session last did so more than an
 hour ago (signing in counts). A **Confirm it's you** dialog asks for your **Password**, a code from your
-authenticator app, or **Use a passkey**. After that the change goes through by itself, and you are not asked again
+authenticator app, or **Use a passkey**; if you sign in with [SSO](#single-sign-on), it offers **Continue with SSO**
+instead. After that the change goes through by itself, and you are not asked again
 for an hour. If someone got hold of your signed-in browser, this stops them there.
 
 It is asked before:
 
 - **People**: inviting, new join codes and password resets, changing a role, disabling or enabling, deleting,
-  signing someone out everywhere, resetting a second factor.
+  signing someone out everywhere, resetting a second factor, unlinking someone's SSO, and the **Single sign-on**
+  settings.
 - **Credentials**: creating and revoking.
 - **Configuration**: saving in the **YAML** editor and restoring a version from **History**.
 - **Backups**: setting the passphrase, changing the schedule, deleting a backup, restoring.

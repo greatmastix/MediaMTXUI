@@ -30,10 +30,27 @@ viewer changing settings). An admin can change everything by design; the host an
   person. Adding either needs the password again.
   *Evidence:* `TestTOTPVectors`, `TestTOTPSignIn`, `TestRecoveryCodes`, `TestPasskeys`,
   `TestPasskeyNeedsUserVerification`, `TestPasskeysNeedHTTPS`, `TestPasskeyCapAtStore`, `TestAccount`.
-- [x] **"Confirm it's you"** before admin-level changes: people, stream credentials, exposure control, the raw YAML
-  editor, restoring a config snapshot, backups and restores, and switching the confirmation off. A confirmation
-  lasts an hour. (Everyday settings are not on the list; see [By design](#by-design).)
+- [x] **"Confirm it's you"** before admin-level changes: people (unlinking someone's SSO included), the single
+  sign-on settings, stream credentials, exposure control, the raw YAML editor, restoring a config snapshot, backups
+  and restores, and switching the confirmation off. A confirmation lasts an hour. (Everyday settings are not on the
+  list; see [By design](#by-design).)
   *Evidence:* `TestStepUp`, `TestStepUpRoutes` (the list itself is a test).
+- [x] **Single sign-on (optional, off until an admin sets it up).** OpenID Connect as a public client: the
+  authorization code flow with PKCE (S256) and a nonce, no client secret; the ID token's signature, issuer, audience,
+  expiry and nonce are checked. Each sign-in is kept in memory for 10 minutes, bound to the browser by an `HttpOnly`
+  cookie (a callback link sent to someone else does nothing) and, for linking and "Confirm it's you", to the session
+  that started it, and used once; the code from the callback is worthless without the PKCE verifier, which never
+  leaves the sidecar. The web app takes code and state out of the address bar and posts them to the API, so
+  finishing is a same-origin, CSRF-checked, audited request. People link only their own account, after a successful
+  round trip; SSO creates nobody and an unknown identity is refused. Once linked, SSO is the only way that person
+  signs in or confirms: password, passkey, authenticator app and reset codes are refused (said only after the right
+  password), their other sessions end, and nothing is deleted. A link counts only while SSO is on with the issuer and
+  client ID it was made with. `mtxui sso disable` (audited as `cli`) switches SSO off so stored credentials work
+  again.
+  *Evidence:* `TestSSOOffByDefault`, `TestSSOSettings`, `TestSSOLinkReplacesOtherLogins`, `TestSSOFlowBinding`,
+  `TestSSODetachAndUnlink` (internal/app), `TestRoundTrip`, `TestExchangeRefusals`, `TestCheckIssuer`,
+  `TestGuardedFetches` (internal/sso), `TestSSO` (internal/cli), `TestMigrationToSSO` (internal/store), the e2e test
+  "sign in with SSO" against Dex.
 - [x] **First setup** needs a one-time token printed by `docker compose exec sidecar /mtxui setup-token`, and runs
   once, atomically. Invitations are one-time join codes.
   *Evidence:* `TestToken` (internal/setup), `TestSetupIsAtomicAndOnce`, `TestStreamsAndJoinCodes`, the e2e setup
@@ -105,11 +122,13 @@ viewer changing settings). An admin can change everything by design; the host an
 - [x] **SSRF.** Every address MediaMTX can be told to connect to (a path's `source`, a forward's destination) is
   checked: loopback, link-local (cloud metadata), the stack's own subnet and reserved ranges are refused everywhere;
   private LAN ranges are allowed, for pulled sources (cameras live there) and forwards (another server or recorder on
-  the network). The MediaMTX
+  the network). The single sign-on provider's address is checked the same way, private ranges allowed, and on
+  every connection the sidecar makes to it (redirects included), with answers capped at 1 MiB; plain `http://` only
+  for a provider on a private network. The MediaMTX
   API, HLS, WebRTC and playback proxies have fixed upstreams, and the API proxy allows only the operations of the
   vendored spec. There are no remote instances in this release.
   *Evidence:* `TestSources`, `TestForward`, `FuzzCheckURL` (internal/netguard), `TestTableCoversVendoredSpec`,
-  `TestHLS`, `TestWHEP`, `TestExternal` (internal/liveproxy).
+  `TestHLS`, `TestWHEP`, `TestExternal` (internal/liveproxy), `TestCheckIssuer`, `TestGuardedFetches` (internal/sso).
 - [x] **Path traversal.** No request input reaches a filesystem call: recordings are deleted through MediaMTX's API,
   backups are opened through an `os.Root` confined to the backups directory, holding clips are named by the sidecar,
   path names are validated against MediaMTX's own rules.
@@ -120,7 +139,8 @@ viewer changing settings). An admin can change everything by design; the host an
 
 - [x] Request headers: 64 KiB, read within 10 s; request bodies must arrive within 30 s (uploads get longer); JSON
   bodies are size-capped and strict (unknown fields refused); MediaMTX's answers through the proxy: 32 MiB.
-- [x] Bounded tables: sign-in locks (100,000 keys, swept), passkey ceremonies (10,000), viewer tickets and WebRTC
+- [x] Bounded tables: sign-in locks (100,000 keys, swept), passkey ceremonies (10,000), single sign-on flows
+  (10,000, 10 minutes each), viewer tickets and WebRTC
   sessions, live tails of the log viewer (32), event streams per person, guest keys (10 per stream), forwards (5),
   passkeys (10), saved layouts (50), multi-view tiles (9), config history (1,000 snapshots).
 - [x] Expensive work is queued or capped: password hashing (at most 16 waiting), recording exports (concurrent
@@ -221,6 +241,12 @@ Decisions, and limits we accept, so you can judge them for your setup.
   private LAN addresses included (another server or a recorder next door), never to the server itself, the stack's
   own network or cloud metadata services. If your LAN holds services that must not receive a stream, give streamer
   accounts only to people you trust with that.
+- **Single sign-on trusts the provider.** Whoever controls a linked identity at the provider controls that account
+  here; protect the provider accordingly. Whether "Confirm it's you" with SSO asks for the passkey or password again
+  is the provider's decision: the sidecar asks it to (`prompt=login`, `max_age=0`) and accepts a fresh round trip.
+  The provider's callback URL carries the single-use code and the state, so a reverse proxy's access log records
+  them (and the browser's next requests may carry them as `Referer`); they are useless by then, and without this
+  browser's cookie and the sidecar's PKCE verifier.
 - **The sidecar asks GitHub for new releases**, once a day (`api.github.com`, with the version as its user agent),
   unless an admin switches it off or `MTXUI_UPDATE_CHECK=off` is set. It shows admins only the version number and a
   link to the release's page on GitHub, both checked, nothing else from the answer.

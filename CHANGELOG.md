@@ -14,9 +14,20 @@ any add-on file you use, such as `compose.lan.yaml`), then `docker compose pull 
   and how to update. **Skip this version** or **Remind me in 7 days** keeps it quiet, per admin; the dashboard still
   says it next to the version. The sidecar asks GitHub once a day; switch it off on the dashboard, or with
   `MTXUI_UPDATE_CHECK=off`. See [Upgrading](docs/upgrading.md#knowing-when-there-is-a-new-version).
+- **Sign in with SSO (optional, off by default).** If you run an OpenID Connect identity provider (Pocket ID,
+  Authentik, Keycloak, Dex…), an admin sets it up under **People → Single sign-on** (issuer URL and client ID of a
+  public client; no secret). People link their own account on their **Account** page; from then on SSO is the only
+  way they sign in and confirm admin-level changes, and their other sessions end. Nobody is created by SSO and roles
+  stay in MediaMTX UI. Admins unlink people; if the provider fails, `docker compose exec sidecar /mtxui sso disable`
+  gives everyone their password back. Nothing changes until it is set up. See
+  [People and access](docs/people.md#single-sign-on).
 
 ### Security
 
+- **Single sign-on** adds one outbound connection, to the provider an admin sets, checked like every other address
+  the sidecar connects to (never the server itself, the stack's network or cloud metadata). Its callback URL carries
+  the protocol's single-use code and state, which are bound to the browser that started the sign-in and to a key
+  that never leaves the sidecar (PKCE). See [Security](docs/security.md#sign-in-and-sessions).
 - **Go 1.27.4** for the sidecar, with security fixes in `net/http` among others, and golang.org/x/net v0.62.0 (with
   crypto, sys, sync and text).
 - seroval 1.7.7 in the web app (two moderate advisories in 1.6.8; the app never serializes untrusted input with it).
