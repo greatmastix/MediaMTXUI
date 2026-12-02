@@ -37,7 +37,7 @@ export function SsoCallbackPage() {
     mutationFn: async () => {
       // A fresh page load: linking and "Confirm it's you" finish inside the signed-in session, whose CSRF token
       // comes with it.
-      await queryClient.ensureQueryData(sessionQuery)
+      await queryClient.query({ ...sessionQuery, staleTime: 'static' })
       return ssoFinish(params)
     },
     onSuccess: async (res) => {
