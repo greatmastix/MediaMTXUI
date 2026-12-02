@@ -688,7 +688,7 @@ function Sessions() {
               </p>
               <p className="text-xs text-muted-foreground">
                 {s.ip} · signed in {formatSince(s.createdAt, now)} with{' '}
-                {s.method.replace('+', ' and ')} · active {formatSince(s.lastSeenAt, now)}
+                {s.method === 'sso' ? 'SSO' : s.method.replace('+', ' and ')} · active {formatSince(s.lastSeenAt, now)}
               </p>
             </div>
             {!s.current && (

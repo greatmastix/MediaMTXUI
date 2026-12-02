@@ -134,9 +134,7 @@ function SingleSignOnSettings() {
           {s ? (s.enabled ? `(on, ${String(s.linked)} linked)` : '(off)') : ''}
         </span>
       </summary>
-      {s && (
-        <SingleSignOnForm key={`${s.issuer} ${s.clientId} ${String(s.enabled)}`} settings={s} />
-      )}
+      {s && <SingleSignOnForm settings={s} />}
     </details>
   )
 }
@@ -770,7 +768,7 @@ function PersonAccess({ person: p, self }: { person: Person; self: boolean }) {
         {p.totp ? '; uses an authenticator app' : ''}
         {p.passkeys > 0 ? `; ${String(p.passkeys)} passkey${p.passkeys === 1 ? '' : 's'}` : ''}
         {p.sso === 'active' ? '; signs in with SSO only' : ''}
-        {p.sso === 'detached' ? '; linked to SSO under earlier settings' : ''}.
+        {p.sso === 'detached' ? '; linked to SSO, not in use (SSO is off or was set up anew)' : ''}.
       </p>
       <div className="flex flex-wrap gap-2">
         {n > 0 && (

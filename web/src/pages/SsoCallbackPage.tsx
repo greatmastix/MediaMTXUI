@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { accountQuery } from '@/api/account'
 import { ApiError } from '@/api/client'
-import { changeSession, ssoFinish } from '@/api/sidecar'
+import { changeSession, sessionQuery, ssoFinish } from '@/api/sidecar'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
@@ -34,7 +34,12 @@ export function SsoCallbackPage() {
   const [params] = useState(takeParams)
   const started = useRef(false)
   const finish = useMutation({
-    mutationFn: () => ssoFinish(params),
+    mutationFn: async () => {
+      // A fresh page load: linking and "Confirm it's you" finish inside the signed-in session, whose CSRF token
+      // comes with it.
+      await queryClient.ensureQueryData(sessionQuery)
+      return ssoFinish(params)
+    },
     onSuccess: async (res) => {
       if (res.session) changeSession(queryClient, res.session)
       else await queryClient.invalidateQueries({ queryKey: accountQuery.queryKey })
