@@ -23,6 +23,8 @@ const col = {
   state: { label: 'State', cell: (it: Item) => str(it.state) },
   user: { label: 'User', cell: (it: Item) => str(it.user) },
   transport: { label: 'Transport', cell: (it: Item) => str(it.transport) },
+  /** RTSP sessions: MediaMTX 1.22 renamed transport to transportProtocol (transport is deprecated). */
+  rtspTransport: { label: 'Transport', cell: (it: Item) => str(it.transportProtocol) },
   created: {
     label: 'Since',
     cell: (it: Item, now: number) =>
@@ -86,7 +88,7 @@ export const protocols: Protocol[] = [
       {
         kind: 'rtspSessions',
         title: 'Sessions',
-        columns: [...sessionCols.slice(0, 4), col.transport, ...sessionCols.slice(4)],
+        columns: [...sessionCols.slice(0, 4), col.rtspTransport, ...sessionCols.slice(4)],
       },
       { kind: 'rtspConns', title: 'Connections', columns: connCols },
     ],
@@ -98,7 +100,7 @@ export const protocols: Protocol[] = [
       {
         kind: 'rtspsSessions',
         title: 'Sessions',
-        columns: [...sessionCols.slice(0, 4), col.transport, ...sessionCols.slice(4)],
+        columns: [...sessionCols.slice(0, 4), col.rtspTransport, ...sessionCols.slice(4)],
       },
       { kind: 'rtspsConns', title: 'Connections', columns: connCols },
     ],

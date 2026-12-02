@@ -126,18 +126,18 @@ func (h *Hub) sample(now time.Time) {
 	if paths, ok := h.lists["paths"]; ok {
 		for name, raw := range paths.items {
 			var p struct {
-				InboundBytes  uint64            `json:"inboundBytes"`
-				OutboundBytes uint64            `json:"outboundBytes"`
-				Online        bool              `json:"online"`
-				Readers       []json.RawMessage `json:"readers"`
+				InboundBytes  uint64 `json:"inboundBytes"`
+				OutboundBytes uint64 `json:"outboundBytes"`
+				Online        bool   `json:"online"`
+				ReaderCount   int    `json:"readerCount"` // from MediaMTX 1.22; the readers array is deprecated
 			}
 			if json.Unmarshal(raw, &p) != nil {
 				continue
 			}
 			cur[name] = counters{p.InboundBytes, p.OutboundBytes}
-			readers[name] = len(p.Readers)
+			readers[name] = p.ReaderCount
 			s.Paths++
-			s.Readers += len(p.Readers)
+			s.Readers += p.ReaderCount
 			if p.Online {
 				s.Online++
 			}

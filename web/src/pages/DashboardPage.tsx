@@ -112,7 +112,7 @@ export function DashboardPage() {
                       </Link>
                       <span className="flex shrink-0 items-center gap-3 text-muted-foreground tabular-nums">
                         <span>{(p.tracks2 ?? []).map((t) => t.codec).join(', ')}</span>
-                        <span>{formatCount(p.readers?.length ?? 0)} readers</span>
+                        <span>{formatCount(p.readerCount ?? 0)} readers</span>
                         <span className="hidden sm:inline">{formatBitrate(rate?.inBps)}</span>
                       </span>
                     </li>
@@ -226,7 +226,7 @@ function StreamsStrip() {
                   <span className="font-medium">{s.title}</span>
                   {p?.online ? (
                     <StatusPill tone="good">
-                      Live · {formatCount(p.readers?.length ?? 0)} watching
+                      Live · {formatCount(p.readerCount ?? 0)} watching
                     </StatusPill>
                   ) : (
                     <StatusPill tone="neutral">Offline</StatusPill>

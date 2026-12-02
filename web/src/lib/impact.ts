@@ -73,6 +73,6 @@ export function logLevelImpact(set: Readonly<Record<string, unknown>>): string |
 export function pathImpact(name: string, lists: Lists): string | null {
   const p = lists.paths?.items.get(name)
   if (!p?.online) return null
-  const readers = p.readers?.length ?? 0
+  const readers = p.readerCount ?? 0
   return `Saving restarts path ${name}: its source and ${plural(readers, 'reader', 'readers')} will reconnect.`
 }

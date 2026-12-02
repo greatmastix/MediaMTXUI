@@ -118,7 +118,7 @@ func path(name string, in, out int, readers int) map[string]any {
 		rs[i] = map[string]any{"type": "rtspSession", "id": fmt.Sprint(i)}
 	}
 	return map[string]any{
-		"name": name, "online": true, "inboundBytes": in, "outboundBytes": out, "readers": rs,
+		"name": name, "online": true, "inboundBytes": in, "outboundBytes": out, "readers": rs, "readerCount": readers,
 		"bytesReceived": in, "bytesSent": out, "ready": true, // deprecated duplicates
 	}
 }

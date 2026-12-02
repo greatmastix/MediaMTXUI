@@ -137,7 +137,13 @@ func TestUpstreamRequestIsRebuilt(t *testing.T) {
 			t.Errorf("the browser's %s reached MediaMTX", hdr)
 		}
 	}
-	for _, bad := range []string{"itemsPerPage=-1", "itemsPerPage=999999", "page=abc"} {
+	if rec := do(p, "GET", "/v3/paths/list?search=live/front", nil); rec.Code != 200 {
+		t.Fatalf("search: %d %s", rec.Code, rec.Body)
+	}
+	if got := up.last(t); got.URL.Query().Get("search") != "live/front" {
+		t.Errorf("search upstream %s", got.URL)
+	}
+	for _, bad := range []string{"itemsPerPage=-1", "itemsPerPage=999999", "page=abc", "search=a%20b", "search=%0a", "search=" + strings.Repeat("a", 256)} {
 		if rec := do(p, "GET", "/v3/paths/list?"+bad, nil); rec.Code != 400 {
 			t.Errorf("?%s: %d, want 400", bad, rec.Code)
 		}

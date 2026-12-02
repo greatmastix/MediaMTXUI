@@ -1,9 +1,13 @@
 // Package backup writes and reads the sidecar's backups: the database, the credential key,
 // mediamtx.yml and the holding clips, in one file that only the backup passphrase opens.
 //
-// Keys: the server keeps an age X25519 key pair for backups. The public half encrypts every backup, so scheduled
-// backups need no passphrase; the secret half is kept only wrapped with the passphrase (age's scrypt). Every backup
-// carries that wrapped key, so the backup file and the passphrase are all a fresh server needs to restore it.
+// Keys: the server keeps an age key pair for backups. The public half encrypts every backup, so scheduled backups need
+// no passphrase; the secret half is kept only wrapped with the passphrase (age's scrypt). Every backup carries that
+// wrapped key, so the backup file and the passphrase are all a fresh server needs to restore it. New keys are age's
+// post-quantum hybrid keys (ML-KEM-768 with X25519). Servers set up before them (up to 1.4) have an X25519 key, and
+// making a new one needs the passphrase, which scheduled backups do not have: such a server goes on encrypting to its
+// X25519 key until an admin enters the passphrase once (the app's key upgrade). Backups of both kinds open the same
+// way, each with the key it carries.
 //
 // File: a line "MTXUI-BACKUP 1", a line of JSON (the Header: when, what kind, which versions; nothing secret), the
 // wrapped key (ASCII-armored age), then the payload: age-encrypted to the backup key, a gzipped tar of fixed entry
@@ -103,10 +107,10 @@ var (
 	ErrDamaged    = errors.New("the backup is damaged or was altered")
 )
 
-// NewKey makes a backup key: the recipient every backup is encrypted to, and the secret half wrapped with the
-// passphrase (armored), which is stored and copied into every backup.
+// NewKey makes a backup key, a post-quantum one: the recipient every backup is encrypted to, and the secret half
+// wrapped with the passphrase (armored), which is stored and copied into every backup.
 func NewKey(passphrase string) (recipient string, wrapped []byte, err error) {
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateHybridIdentity()
 	if err != nil {
 		return "", nil, err
 	}
@@ -133,8 +137,23 @@ func NewKey(passphrase string) (recipient string, wrapped []byte, err error) {
 	return id.Recipient().String(), b.Bytes(), nil
 }
 
-// unwrap opens a wrapped key with the passphrase.
-func unwrap(wrapped []byte, passphrase string) (*age.X25519Identity, error) {
+// PostQuantum reports whether a backup key (its recipient) is a post-quantum one. Keys made up to 1.4 are
+// not.
+func PostQuantum(recipient string) bool { return strings.HasPrefix(recipient, "age1pq1") }
+
+// parseRecipient reads a backup key's public half: post-quantum, or X25519 from a server that has not upgraded its
+// key yet (see the package comment).
+func parseRecipient(s string) (age.Recipient, error) {
+	if PostQuantum(s) {
+		return age.ParseHybridRecipient(s)
+	}
+	// Deprecated, and deliberately kept: without it such a server would make no backups until the upgrade.
+	return age.ParseX25519Recipient(s) //nolint:staticcheck // SA1019: X25519 keys made up to 1.4, until upgraded
+}
+
+// unwrap opens a wrapped key with the passphrase: a post-quantum key, or an X25519 one in backups made up to 1.4
+// (or by a server that has not upgraded its key).
+func unwrap(wrapped []byte, passphrase string) (age.Identity, error) {
 	si, err := age.NewScryptIdentity(passphrase)
 	if err != nil {
 		return nil, ErrPassphrase
@@ -152,7 +171,15 @@ func unwrap(wrapped []byte, passphrase string) (*age.X25519Identity, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: the key: %w", ErrDamaged, err)
 	}
-	id, err := age.ParseX25519Identity(strings.TrimSpace(string(s)))
+	var id age.Identity
+	switch k := strings.TrimSpace(string(s)); {
+	case strings.HasPrefix(k, "AGE-SECRET-KEY-PQ-1"):
+		id, err = age.ParseHybridIdentity(k)
+	case strings.HasPrefix(k, "AGE-SECRET-KEY-1"):
+		id, err = age.ParseX25519Identity(k)
+	default:
+		err = errors.New("unknown key type")
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: the key: %w", ErrDamaged, err)
 	}
@@ -182,7 +209,7 @@ type Contents struct {
 
 // Write writes a backup: the header, the wrapped key, and the payload encrypted to recipient.
 func Write(dst io.Writer, h Header, recipient string, wrapped []byte, c Contents) error {
-	rcpt, err := age.ParseX25519Recipient(recipient)
+	rcpt, err := parseRecipient(recipient)
 	if err != nil {
 		return fmt.Errorf("the backup key: %w", err)
 	}

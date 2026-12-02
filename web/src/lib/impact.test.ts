@@ -11,7 +11,7 @@ const lists = applyEvent(
   JSON.stringify(
     snapshot({
       paths: {
-        items: [{ name: 'cam', online: true, readers: [{ type: 'rtspSession', id: '1' }] }],
+        items: [{ name: 'cam', online: true, readerCount: 1 }],
       },
       rtspSessions: { items: [{ id: '1' }, { id: '2' }] },
       rtmpConns: { items: [{ id: '3' }] },

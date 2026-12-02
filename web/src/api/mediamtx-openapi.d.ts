@@ -450,6 +450,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v3/paths/readers/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** returns all readers of a path. */
+        get: operations["pathsReadersList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/paths/readers/get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** returns a reader of a path. */
+        get: operations["pathsReadersGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v3/paths/forward-dests/list": {
         parameters: {
             query?: never;
@@ -535,6 +569,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v3/rtsp/conns/kick/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** kicks out an RTSP connection from the server. */
+        post: operations["rtspConnsKick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v3/rtsp/sessions/list": {
         parameters: {
             query?: never;
@@ -614,6 +665,23 @@ export interface paths {
         get: operations["rtspsConnsGet"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/rtsps/conns/kick/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** kicks out an RTSPS connection from the server. */
+        post: operations["rtspsConnsKick"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1064,7 +1132,8 @@ export interface components {
             apiAddress?: string;
             /** @deprecated */
             apiAllowOrigin?: string | null;
-            apiAllowOrigins?: string[];
+            /** @deprecated */
+            apiAllowOrigins?: string[] | null;
             apiEncryption?: boolean;
             apiServerCert?: string;
             apiServerKey?: string;
@@ -1122,7 +1191,8 @@ export interface components {
             metricsAddress?: string;
             /** @deprecated */
             metricsAllowOrigin?: string | null;
-            metricsAllowOrigins?: string[];
+            /** @deprecated */
+            metricsAllowOrigins?: string[] | null;
             metricsEncryption?: boolean;
             metricsServerCert?: string;
             metricsServerKey?: string;
@@ -1164,7 +1234,8 @@ export interface components {
             pprofAddress?: string;
             /** @deprecated */
             pprofAllowOrigin?: string | null;
-            pprofAllowOrigins?: string[];
+            /** @deprecated */
+            pprofAllowOrigins?: string[] | null;
             pprofEncryption?: boolean;
             pprofServerCert?: string;
             pprofServerKey?: string;
@@ -1224,9 +1295,14 @@ export interface components {
             runOnConnect?: string;
             runOnConnectRestart?: boolean;
             runOnDisconnect?: string;
+            /** @deprecated */
+            serverCert?: string | null;
+            /** @deprecated */
+            serverKey?: string | null;
             /** @description SRT server */
             srt?: boolean;
             srtAddress?: string;
+            srtMinLatency?: string;
             srtcpAddress?: string;
             srtpAddress?: string;
             sysLogPrefix?: string;
@@ -1234,6 +1310,8 @@ export interface components {
             udpMaxPayloadSize?: number;
             /** Format: uint64 */
             udpReadBufferSize?: number;
+            /** Format: uint64 */
+            udpWriteBufferSize?: number;
             /** @description WebRTC server */
             webrtc?: boolean;
             webrtcAdditionalHosts?: string[];
@@ -1377,7 +1455,6 @@ export interface components {
             /**
              * Format: uint64
              * @deprecated
-             * @description deprecated
              */
             bytesReceived?: number;
             /**
@@ -1387,6 +1464,8 @@ export interface components {
             bytesSent?: number;
             confName?: string;
             /** Format: uint64 */
+            forwardDestCount?: number;
+            /** Format: uint64 */
             inboundBytes?: number;
             /** Format: uint64 */
             inboundFramesInError?: number;
@@ -1395,11 +1474,18 @@ export interface components {
             onlineTime?: string | null;
             /** Format: uint64 */
             outboundBytes?: number;
-            readers?: components["schemas"]["PathReader"][];
+            /** Format: uint64 */
+            readerCount?: number;
             /** @deprecated */
+            readers?: components["schemas"]["PathReader"][];
+            /**
+             * @deprecated
+             * @description deprecated
+             */
             ready?: boolean;
             /** @deprecated */
             readyTime?: string | null;
+            recording?: boolean;
             source?: components["schemas"]["PathSource"] | null;
             /** @deprecated */
             tracks?: components["schemas"]["PathTrackCodec"][];
@@ -1618,6 +1704,13 @@ export interface components {
         PathReader: {
             id?: string;
             type?: components["schemas"]["PathReaderType"];
+        };
+        PathReaderList: {
+            /** Format: int64 */
+            itemCount?: number;
+            items?: components["schemas"]["PathReader"][];
+            /** Format: int64 */
+            pageCount?: number;
         };
         PathSource: {
             id?: string;
@@ -2169,7 +2262,6 @@ export interface components {
             /**
              * Format: uint64
              * @deprecated
-             * @description deprecated
              */
             bytesReceived?: number;
             /**
@@ -2207,6 +2299,7 @@ export interface components {
             /** Format: uint64 */
             outboundRTPPacketsReportedLost?: number;
             path?: string;
+            /** @deprecated */
             profile?: string | null;
             query?: string;
             remoteAddr?: string;
@@ -2251,7 +2344,13 @@ export interface components {
              */
             rtpPacketsSent?: number;
             state?: components["schemas"]["RTSPSessionState"];
+            /**
+             * @deprecated
+             * @description deprecated
+             */
             transport?: string | null;
+            transportProfile?: string | null;
+            transportProtocol?: string | null;
             user?: string;
             userAgent?: string;
         };
@@ -2993,7 +3092,40 @@ export interface components {
             pageCount?: number;
         };
     };
-    responses: never;
+    responses: {
+        /** @description invalid request or configuration. */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description authentication failed or the caller does not have Control API access. */
+        Unauthorized: {
+            headers: {
+                /**
+                 * @description Basic authentication challenge, sent when the server requests credentials.
+                 * @example Basic realm="mediamtx"
+                 */
+                "WWW-Authenticate"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description server error. */
+        InternalServerError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+    };
     parameters: never;
     requestBodies: never;
     headers: never;
@@ -3019,15 +3151,8 @@ export interface operations {
                     "application/json": components["schemas"]["Info"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     authJwksRefresh: {
@@ -3048,15 +3173,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     configGlobalGet: {
@@ -3077,24 +3195,8 @@ export interface operations {
                     "application/json": components["schemas"]["GlobalConf"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     configGlobalSet: {
@@ -3119,24 +3221,9 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     configPathDefaultsGet: {
@@ -3157,24 +3244,8 @@ export interface operations {
                     "application/json": components["schemas"]["PathConf"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     configPathDefaultsPatch: {
@@ -3199,24 +3270,9 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     configInternalUsersList: {
@@ -3226,6 +3282,8 @@ export interface operations {
                 page?: number;
                 /** @description items per page. */
                 itemsPerPage?: number;
+                /** @description case-insensitive text used to filter items by name. */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -3242,15 +3300,9 @@ export interface operations {
                     "application/json": components["schemas"]["InternalUserList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     configInternalUsersGet: {
@@ -3273,15 +3325,8 @@ export interface operations {
                     "application/json": components["schemas"]["InternalUser"];
                 };
             };
-            /** @description invalid ID. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description user not found. */
             404: {
                 headers: {
@@ -3291,6 +3336,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            500: components["responses"]["InternalServerError"];
         };
     };
     configInternalUsersAdd: {
@@ -3315,15 +3361,9 @@ export interface operations {
                     "application/json": components["schemas"]["InternalUserAddRes"];
                 };
             };
-            /** @description invalid request or configuration. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     configInternalUsersPatch: {
@@ -3350,15 +3390,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request or configuration. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description user not found. */
             404: {
                 headers: {
@@ -3368,6 +3401,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            500: components["responses"]["InternalServerError"];
         };
     };
     configInternalUsersReplace: {
@@ -3394,15 +3428,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request or configuration. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description user not found. */
             404: {
                 headers: {
@@ -3412,6 +3439,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            500: components["responses"]["InternalServerError"];
         };
     };
     configInternalUsersDelete: {
@@ -3434,15 +3462,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid ID. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description user not found. */
             404: {
                 headers: {
@@ -3452,6 +3473,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            500: components["responses"]["InternalServerError"];
         };
     };
     configPathsList: {
@@ -3461,6 +3483,8 @@ export interface operations {
                 page?: number;
                 /** @description items per page. */
                 itemsPerPage?: number;
+                /** @description case-insensitive text used to filter items by name. */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -3477,24 +3501,9 @@ export interface operations {
                     "application/json": components["schemas"]["PathConfList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     configPathsGet: {
@@ -3518,15 +3527,8 @@ export interface operations {
                     "application/json": components["schemas"]["PathConf"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description path not found. */
             404: {
                 headers: {
@@ -3536,15 +3538,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     configPathsAdd: {
@@ -3572,24 +3566,9 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     configPathsPatch: {
@@ -3617,15 +3596,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description path not found. */
             404: {
                 headers: {
@@ -3635,15 +3607,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     configPathsReplace: {
@@ -3671,15 +3635,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description path not found. */
             404: {
                 headers: {
@@ -3689,15 +3646,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     configPathsDelete: {
@@ -3721,15 +3670,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description path not found. */
             404: {
                 headers: {
@@ -3739,15 +3681,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     hlsMuxersList: {
@@ -3773,24 +3707,9 @@ export interface operations {
                     "application/json": components["schemas"]["HLSMuxerList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     hlsMuxersGet: {
@@ -3814,15 +3733,8 @@ export interface operations {
                     "application/json": components["schemas"]["HLSMuxer"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description muxer not found. */
             404: {
                 headers: {
@@ -3832,15 +3744,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     hlssessionsList: {
@@ -3866,24 +3770,9 @@ export interface operations {
                     "application/json": components["schemas"]["HLSSessionList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     hlssessionsGet: {
@@ -3907,15 +3796,8 @@ export interface operations {
                     "application/json": components["schemas"]["HLSSession"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description session not found. */
             404: {
                 headers: {
@@ -3925,15 +3807,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     hlssessionsKick: {
@@ -3957,15 +3831,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description session not found. */
             404: {
                 headers: {
@@ -3975,15 +3842,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     pathsList: {
@@ -3993,6 +3852,8 @@ export interface operations {
                 page?: number;
                 /** @description items per page. */
                 itemsPerPage?: number;
+                /** @description case-insensitive text used to filter items by name. */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -4009,24 +3870,9 @@ export interface operations {
                     "application/json": components["schemas"]["PathList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     pathsGet: {
@@ -4050,15 +3896,8 @@ export interface operations {
                     "application/json": components["schemas"]["Path"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description path not found. */
             404: {
                 headers: {
@@ -4068,8 +3907,38 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    pathsReadersList: {
+        parameters: {
+            query: {
+                /** @description name of the path. */
+                path: string;
+                /** @description page number. */
+                page?: number;
+                /** @description items per page. */
+                itemsPerPage?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the request was successful. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PathReaderList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description path not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4077,6 +3946,44 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    pathsReadersGet: {
+        parameters: {
+            query: {
+                /** @description ID of the reader. */
+                id: string;
+                /** @description name of the path. */
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the request was successful. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PathReader"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description path or reader not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     pathsForwardDestsList: {
@@ -4104,15 +4011,8 @@ export interface operations {
                     "application/json": components["schemas"]["ForwardDestList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description path not found. */
             404: {
                 headers: {
@@ -4122,15 +4022,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     pathsForwardDestsGet: {
@@ -4156,15 +4048,8 @@ export interface operations {
                     "application/json": components["schemas"]["ForwardDest"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description path or forward destination not found. */
             404: {
                 headers: {
@@ -4174,15 +4059,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     pathsStaticSourcesGet: {
@@ -4206,15 +4083,8 @@ export interface operations {
                     "application/json": components["schemas"]["StaticSource"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description path not found or path has no static source. */
             404: {
                 headers: {
@@ -4224,15 +4094,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtspConnsList: {
@@ -4258,24 +4120,9 @@ export interface operations {
                     "application/json": components["schemas"]["RTSPConnList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtspConnsGet: {
@@ -4299,15 +4146,8 @@ export interface operations {
                     "application/json": components["schemas"]["RTSPConn"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description connection not found. */
             404: {
                 headers: {
@@ -4317,8 +4157,34 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    rtspConnsKick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the connection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the request was successful. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OK"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description connection not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4326,6 +4192,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtspSessionsList: {
@@ -4351,24 +4218,9 @@ export interface operations {
                     "application/json": components["schemas"]["RTSPSessionList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtspSessionsGet: {
@@ -4392,15 +4244,8 @@ export interface operations {
                     "application/json": components["schemas"]["RTSPSession"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description session not found. */
             404: {
                 headers: {
@@ -4410,15 +4255,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtspSessionsKick: {
@@ -4442,15 +4279,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description session not found. */
             404: {
                 headers: {
@@ -4460,15 +4290,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtspsConnsList: {
@@ -4494,24 +4316,9 @@ export interface operations {
                     "application/json": components["schemas"]["RTSPConnList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtspsConnsGet: {
@@ -4535,15 +4342,8 @@ export interface operations {
                     "application/json": components["schemas"]["RTSPConn"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description connection not found. */
             404: {
                 headers: {
@@ -4553,8 +4353,34 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    rtspsConnsKick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the connection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the request was successful. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OK"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description connection not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4562,6 +4388,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtspsSessionsList: {
@@ -4587,24 +4414,9 @@ export interface operations {
                     "application/json": components["schemas"]["RTSPSessionList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtspsSessionsGet: {
@@ -4628,15 +4440,8 @@ export interface operations {
                     "application/json": components["schemas"]["RTSPSession"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description session not found. */
             404: {
                 headers: {
@@ -4646,15 +4451,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtspsSessionsKick: {
@@ -4678,15 +4475,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description session not found. */
             404: {
                 headers: {
@@ -4696,15 +4486,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtmpConnsList: {
@@ -4730,24 +4512,9 @@ export interface operations {
                     "application/json": components["schemas"]["RTMPConnList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtmpConnectionsGet: {
@@ -4771,15 +4538,8 @@ export interface operations {
                     "application/json": components["schemas"]["RTMPConn"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description connection not found. */
             404: {
                 headers: {
@@ -4789,15 +4549,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtmpConnsKick: {
@@ -4821,15 +4573,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description connection not found. */
             404: {
                 headers: {
@@ -4839,15 +4584,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtmpsConnsList: {
@@ -4873,24 +4610,9 @@ export interface operations {
                     "application/json": components["schemas"]["RTMPConnList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtmpsConnectionsGet: {
@@ -4914,15 +4636,8 @@ export interface operations {
                     "application/json": components["schemas"]["RTMPConn"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description connection not found. */
             404: {
                 headers: {
@@ -4932,15 +4647,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     rtmpsConnsKick: {
@@ -4964,15 +4671,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description connection not found. */
             404: {
                 headers: {
@@ -4982,15 +4682,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     srtConnsList: {
@@ -5016,24 +4708,9 @@ export interface operations {
                     "application/json": components["schemas"]["SRTConnList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     srtConnsGet: {
@@ -5057,15 +4734,8 @@ export interface operations {
                     "application/json": components["schemas"]["SRTConn"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description connection not found. */
             404: {
                 headers: {
@@ -5075,15 +4745,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     srtConnsKick: {
@@ -5107,15 +4769,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description connection not found. */
             404: {
                 headers: {
@@ -5125,15 +4780,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     webrtcSessionsList: {
@@ -5159,24 +4806,9 @@ export interface operations {
                     "application/json": components["schemas"]["WebRTCSessionList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     webrtcSessionsGet: {
@@ -5200,15 +4832,8 @@ export interface operations {
                     "application/json": components["schemas"]["WebRTCSession"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description session not found. */
             404: {
                 headers: {
@@ -5218,15 +4843,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     webrtcSessionsKick: {
@@ -5250,15 +4867,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description session not found. */
             404: {
                 headers: {
@@ -5268,15 +4878,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     moqSessionsList: {
@@ -5302,24 +4904,9 @@ export interface operations {
                     "application/json": components["schemas"]["MoQSessionList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     moqSessionsGet: {
@@ -5343,15 +4930,8 @@ export interface operations {
                     "application/json": components["schemas"]["MoQSession"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description session not found. */
             404: {
                 headers: {
@@ -5361,15 +4941,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     moqSessionsKick: {
@@ -5393,15 +4965,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description session not found. */
             404: {
                 headers: {
@@ -5411,15 +4976,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     recordingsList: {
@@ -5445,24 +5002,9 @@ export interface operations {
                     "application/json": components["schemas"]["RecordingList"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     recordingsGet: {
@@ -5486,15 +5028,8 @@ export interface operations {
                     "application/json": components["schemas"]["Recording"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description path not found. */
             404: {
                 headers: {
@@ -5504,15 +5039,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
     recordingsSegmentsDelete: {
@@ -5538,15 +5065,8 @@ export interface operations {
                     "application/json": components["schemas"]["OK"];
                 };
             };
-            /** @description invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             /** @description connection not found. */
             404: {
                 headers: {
@@ -5556,15 +5076,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            500: components["responses"]["InternalServerError"];
         };
     };
 }

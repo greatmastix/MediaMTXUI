@@ -1,5 +1,5 @@
 {
-  "version": "1.21.3",
+  "version": "1.22.0",
   "global": [
     {
       "key": "logLevel",
@@ -80,6 +80,13 @@
       "type": "integer",
       "default": 0,
       "description": "Size of the read buffer of every UDP socket.\nThis can be increased to decrease packet losses.\nIt defaults to the default value of the operating system."
+    },
+    {
+      "key": "udpWriteBufferSize",
+      "section": "General",
+      "type": "integer",
+      "default": 0,
+      "description": "Size of the write buffer of every UDP socket.\nThis can be increased to decrease packet losses.\nIt defaults to the default value of the operating system."
     },
     {
       "key": "runOnConnect",
@@ -168,7 +175,7 @@
       "section": "Authentication",
       "type": "string",
       "default": null,
-      "description": "If the HTTP authentication URL has a self-signed or invalid certificate,\nyou can provide the fingerprint of the certificate in order to\nvalidate it anyway. It can be obtained by running:\nopenssl s_client -connect auth_http_domain:443 \u003c/dev/null 2\u003e/dev/null | sed -n '/BEGIN/,/END/p' \u003e server.crt\nopenssl x509 -in server.crt -noout -fingerprint -sha256 | cut -d \"=\" -f2 | tr -d ':'"
+      "description": "If the HTTP authentication URL has a self-signed or invalid certificate,\nyou can provide the fingerprint of the certificate in order to\nvalidate it anyway. It can be obtained by running:\nopenssl s_client -connect auth_http_domain:443 \u003c/dev/null 2\u003e/dev/null \\\n| openssl x509 -noout -fingerprint -sha256 | cut -d '=' -f 2 | tr -d ':'"
     },
     {
       "key": "authHTTPExclude",
@@ -190,7 +197,7 @@
       "section": "Authentication",
       "type": "string",
       "default": null,
-      "description": "If the JWKS URL has a self-signed or invalid certificate,\nyou can provide the fingerprint of the certificate in order to\nvalidate it anyway. It can be obtained by running:\nopenssl s_client -connect jwt_jwks_domain:443 \u003c/dev/null 2\u003e/dev/null | sed -n '/BEGIN/,/END/p' \u003e server.crt\nopenssl x509 -in server.crt -noout -fingerprint -sha256 | cut -d \"=\" -f2 | tr -d ':'"
+      "description": "If the JWKS URL has a self-signed or invalid certificate,\nyou can provide the fingerprint of the certificate in order to\nvalidate it anyway. It can be obtained by running:\nopenssl s_client -connect jwt_jwks_domain:443 \u003c/dev/null 2\u003e/dev/null \\\n| openssl x509 -noout -fingerprint -sha256 | cut -d '=' -f 2 | tr -d ':'"
     },
     {
       "key": "authJWTClaimKey",
@@ -257,14 +264,6 @@
       "description": "Path to the server certificate."
     },
     {
-      "key": "apiAllowOrigins",
-      "section": "Control API",
-      "type": "array",
-      "items": "string",
-      "default": [],
-      "description": "Allowed CORS origins.\nSupports wildcards: ['http://*.example.com']"
-    },
-    {
       "key": "apiTrustedProxies",
       "section": "Control API",
       "type": "array",
@@ -308,14 +307,6 @@
       "description": "Path to the server certificate."
     },
     {
-      "key": "metricsAllowOrigins",
-      "section": "Metrics server",
-      "type": "array",
-      "items": "string",
-      "default": [],
-      "description": "Allowed CORS origins.\nSupports wildcards: ['http://*.example.com']"
-    },
-    {
       "key": "metricsTrustedProxies",
       "section": "Metrics server",
       "type": "array",
@@ -357,14 +348,6 @@
       "type": "string",
       "default": "server.crt",
       "description": "Path to the server certificate."
-    },
-    {
-      "key": "pprofAllowOrigins",
-      "section": "PPROF server",
-      "type": "array",
-      "items": "string",
-      "default": [],
-      "description": "Allowed CORS origins.\nSupports wildcards: ['http://*.example.com']"
     },
     {
       "key": "pprofTrustedProxies",
@@ -870,6 +853,13 @@
       "description": "Address of the UDP/SRT listener."
     },
     {
+      "key": "srtMinLatency",
+      "section": "SRT server",
+      "type": "string",
+      "default": "120ms",
+      "description": "Minimum latency of SRT connections, applied to both publishers and readers.\nThe latency of each connection is the greatest between this value and the one requested by the client."
+    },
+    {
       "key": "moq",
       "section": "MoQ server",
       "type": "boolean",
@@ -936,14 +926,14 @@
       "section": "General",
       "type": "string",
       "default": "publisher",
-      "description": "Source of the stream. This can be:\n* publisher -\u003e the stream is provided by a RTSP, RTMP, WebRTC or SRT client\n* rtsp://user:pass@host:port/path -\u003e the stream is pulled from another RTSP server / camera\n* rtsps://user:pass@host:port/path -\u003e the stream is pulled from another RTSP server / camera with RTSPS\n* rtsp+http://user:pass@host:port/path -\u003e the stream is pulled from another RTSP server / camera, with HTTP tunneling\n* rtsps+http://user:pass@host:port/path -\u003e the stream is pulled from another RTSP server / camera, with HTTPS tunneling\n* rtsp+ws://user:pass@host:port/path -\u003e the stream is pulled from another RTSP server / camera, with WebSocket tunneling\n* rtsps+ws://user:pass@host:port/path -\u003e the stream is pulled from another RTSP server / camera, with secure WebSocket tunneling\n* rtmp://user:pass@host:port/path#streamKey -\u003e the stream is pulled from another RTMP server / camera\n* rtmps://user:pass@host:port/path#streamKey -\u003e the stream is pulled from another RTMP server / camera with RTMPS\n* http://user:pass@host:port/stream.m3u8 -\u003e the stream is pulled from another HLS server / camera\n* https://user:pass@host:port/stream.m3u8 -\u003e the stream is pulled from another HLS server / camera with HTTPS\n* udp+mpegts://ip:port -\u003e the stream is pulled from MPEG-TS over UDP, by listening on the specified address\n* unix+mpegts://socketPath -\u003e the stream is pulled from MPEG-TS over a Unix socket\n* udp+rtp://ip:port -\u003e the stream is pulled from RTP over UDP, by listening on the specified address\n* srt://host:port?streamid=streamid -\u003e the stream is pulled from another SRT server / camera\n* moqt://user:pass@host:port/path -\u003e the stream is pulled from another MoQ server\n* whep://host:port/path -\u003e the stream is pulled from another WebRTC server / camera with HTTP+WHEP\n* wheps://host:port/path -\u003e the stream is pulled from another WebRTC server / camera with HTTPS+WHEP\n* redirect -\u003e the stream is provided by another path or server\n* rpiCamera -\u003e the stream is provided by a Raspberry Pi Camera\nThe following variables can be used:\n* $MTX_QUERY: query parameters (passed by first reader)\n* $G1, $G2, ...: regular expression groups, if path name is a regular expression."
+      "description": "Source of the stream. This can be:\n* publisher -\u003e the stream is provided by a RTSP, RTMP, WebRTC or SRT client\n* rtsp://user:pass@host:port/path -\u003e the stream is pulled from another RTSP server / camera\n* rtsps://user:pass@host:port/path -\u003e the stream is pulled from another RTSP server / camera with RTSPS\n* rtsp+http://user:pass@host:port/path -\u003e the stream is pulled from another RTSP server / camera, with HTTP tunneling\n* rtsps+http://user:pass@host:port/path -\u003e the stream is pulled from another RTSP server / camera, with HTTPS tunneling\n* rtsp+ws://user:pass@host:port/path -\u003e the stream is pulled from another RTSP server / camera, with WebSocket tunneling\n* rtsps+ws://user:pass@host:port/path -\u003e the stream is pulled from another RTSP server / camera, with secure WebSocket tunneling\n* rtmp://user:pass@host:port/path#streamKey -\u003e the stream is pulled from another RTMP server / camera\n* rtmps://user:pass@host:port/path#streamKey -\u003e the stream is pulled from another RTMP server / camera with RTMPS\n* hls://user:pass@host:port/stream.m3u8 -\u003e the stream is pulled from another HLS server / camera\n* hlss://user:pass@host:port/stream.m3u8 -\u003e the stream is pulled from another HLS server / camera with HTTPS\n* udp+mpegts://ip:port -\u003e the stream is pulled from MPEG-TS over UDP, by listening on the specified address\n* unix+mpegts://socketPath -\u003e the stream is pulled from MPEG-TS over a Unix socket\n* udp+rtp://ip:port -\u003e the stream is pulled from RTP over UDP, by listening on the specified address\n* srt://host:port?streamid=streamid -\u003e the stream is pulled from another SRT server / camera\n* moqt://user:pass@host:port/path -\u003e the stream is pulled from another MoQ server\n* whep://host:port/path -\u003e the stream is pulled from another WebRTC server / camera with HTTP+WHEP\n* wheps://host:port/path -\u003e the stream is pulled from another WebRTC server / camera with HTTPS+WHEP\n* redirect -\u003e the stream is provided by another path or server\n* rpiCamera -\u003e the stream is provided by a Raspberry Pi Camera\nThe following variables can be used:\n* $MTX_QUERY: query parameters (passed by first reader)\n* $G1, $G2, ...: regular expression groups, if path name is a regular expression."
     },
     {
       "key": "sourceFingerprint",
       "section": "General",
       "type": "string",
       "default": null,
-      "description": "If the source is a URL, and the source TLS certificate is self-signed\nor invalid, you can provide the fingerprint of the certificate in order to\nvalidate it anyway. It can be obtained by running:\nopenssl s_client -connect source_ip:source_port \u003c/dev/null 2\u003e/dev/null | sed -n '/BEGIN/,/END/p' \u003e server.crt\nopenssl x509 -in server.crt -noout -fingerprint -sha256 | cut -d \"=\" -f2 | tr -d ':'"
+      "description": "If the source is a URL, and the source TLS certificate is self-signed\nor invalid, you can provide the fingerprint of the certificate in order to\nvalidate it anyway. Take a look at the documentation to get it."
     },
     {
       "key": "sourceOnDemand",

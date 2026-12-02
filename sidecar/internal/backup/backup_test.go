@@ -40,6 +40,11 @@ func sample(t *testing.T) (wrapped, data []byte) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return sampleWith(t, recipient, wrapped)
+}
+
+func sampleWith(t *testing.T, recipient string, wrapped []byte) ([]byte, []byte) {
+	t.Helper()
 	src := t.TempDir()
 	created := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
 	c := Contents{
@@ -96,6 +101,67 @@ func TestRoundTrip(t *testing.T) {
 	}
 }
 
+// payloadKey is the type of key a backup's payload is encrypted to: its age header's stanza, in the clear.
+func payloadKey(t *testing.T, data []byte) string {
+	t.Helper()
+	_, rest, ok := bytes.Cut(data, []byte("-----END AGE ENCRYPTED FILE-----\nage-encryption.org/v1\n-> "))
+	if !ok {
+		t.Fatal("no payload header")
+	}
+	typ, _, _ := bytes.Cut(rest, []byte(" "))
+	return string(typ)
+}
+
+func TestNewKeysArePostQuantum(t *testing.T) {
+	recipient, _, err := NewKey(pass)
+	if err != nil || !PostQuantum(recipient) {
+		t.Fatalf("%v %.20s", err, recipient)
+	}
+	if _, data := sample(t); payloadKey(t, data) != "mlkem768x25519" {
+		t.Errorf("payload encrypted to %s", payloadKey(t, data))
+	}
+}
+
+// v1.4.0.mtxbackup was made by 1.4.0's code (sampleWith's contents, with the real work factor, so each opening takes
+// a while) with an X25519 key, its public half in v1.4.0.recipient. Such backups keep opening with their passphrase,
+// and a server that still has such a key keeps making backups with it until its key is upgraded.
+func TestX25519BackupsFrom140(t *testing.T) {
+	old, err := os.ReadFile("testdata/v1.4.0.mtxbackup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payloadKey(t, old) != "X25519" {
+		t.Fatalf("the fixture is encrypted to %s", payloadKey(t, old))
+	}
+	r, _ := os.ReadFile("testdata/v1.4.0.recipient")
+	recipient := strings.TrimSpace(string(r))
+	rd, err := Open(bytes.NewReader(old))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, made := sampleWith(t, recipient, rd.wrapped)
+	if PostQuantum(recipient) || payloadKey(t, made) != "X25519" {
+		t.Fatalf("made with the old key: %s", payloadKey(t, made))
+	}
+	for name, data := range map[string][]byte{"1.4.0's": old, "made with 1.4.0's key": made} {
+		ex, dir, err := extract(t, data, pass)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if ex.Manifest.Schema != 13 || strings.Join(ex.Clips, ",") != "1-abc.mp4,offline-720p50-aac.mp4" {
+			t.Errorf("%s: %+v", name, ex)
+		}
+		for file, want := range map[string]string{
+			DBFile: "SQLite format 3\x00 and more", KeyFile: strings.Repeat("\x07", KeyLen), ConfigFile: "logLevel: info\n",
+			ClipFile(0): "clip a", ClipFile(1): "clip b",
+		} {
+			if got, _ := os.ReadFile(filepath.Join(dir, file)); string(got) != want {
+				t.Errorf("%s: %s: %q", name, file, got)
+			}
+		}
+	}
+}
+
 func TestRefused(t *testing.T) {
 	_, data := sample(t)
 	if _, _, err := extract(t, data, "not the passphrase"); !errors.Is(err, ErrPassphrase) {
@@ -139,7 +205,7 @@ func craft(t *testing.T, entries []entry, manifest *Manifest) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rcpt, _ := age.ParseX25519Recipient(recipient)
+	rcpt, _ := age.ParseHybridRecipient(recipient)
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "%s\n{}\n", Magic)
 	b.Write(wrapped)
@@ -223,7 +289,7 @@ func TestWorkFactorCap(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow: wraps a key above the work factor cap")
 	}
-	id, _ := age.GenerateX25519Identity()
+	id, _ := age.GenerateHybridIdentity()
 	sr, _ := age.NewScryptRecipient(pass)
 	sr.SetWorkFactor(maxWorkFactor + 1)
 	var b bytes.Buffer

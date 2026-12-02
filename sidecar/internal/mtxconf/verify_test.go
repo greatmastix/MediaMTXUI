@@ -77,6 +77,13 @@ func TestChangedSettings(t *testing.T) {
 		{[]any{"tcp"}, []any{"tcp"}, true},
 		{true, true, true},
 		{false, true, false},
+		// MediaMTX 1.21.4 and later redact secrets in what the API reports.
+		{"<redacted>", "passphrase1", true},
+		{"<redacted>", "", false},
+		{"rtsp://<redacted>:<redacted>@10.0.0.5:554/stream", "rtsp://cam:pw@10.0.0.5:554/stream", true},
+		{"rtsp://<redacted>:<redacted>@10.0.0.5:554/stream", "rtsp://cam:pw@10.0.0.6:554/stream", false},
+		{"rtsp://<redacted>:<redacted>@10.0.0.5:554/stream", "rtsp://10.0.0.5:554/stream", false},
+		{"rtsp://<redacted>:<redacted>@a.b/c", "rtsp://u:p@x@a.b/c", true},
 	} {
 		if sameSetting(tt.effective, tt.written) != tt.same {
 			t.Errorf("sameSetting(%#v, %#v) = %v", tt.effective, tt.written, !tt.same)

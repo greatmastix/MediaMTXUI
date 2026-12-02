@@ -11,6 +11,7 @@ import {
   Input,
   Mp4OutputFormat,
   Output,
+  Quality,
   StreamTarget,
 } from 'mediabunny'
 
@@ -131,10 +132,10 @@ export async function clipFromImage(
   const { output, result } = await newOutput()
   const video = new CanvasSource(canvas, {
     codec: 'avc',
-    bitrate: formats[format].bitrate / 2,
+    quality: new Quality(formats[format].bitrate / 2),
     keyFrameInterval: 1,
   })
-  const sound = new AudioBufferSource({ codec: audio, bitrate: audioBitrate })
+  const sound = new AudioBufferSource({ codec: audio, quality: new Quality(audioBitrate) })
   output.addVideoTrack(video, { frameRate: fps })
   output.addAudioTrack(sound)
   await output.start()
@@ -179,7 +180,7 @@ export async function transcodeClip(
         height,
         fit: 'contain',
         frameRate: fps,
-        bitrate,
+        quality: new Quality(bitrate),
         keyFrameInterval: 1,
         forceTranscode: true,
       },
@@ -187,7 +188,7 @@ export async function transcodeClip(
         codec: audio,
         numberOfChannels: 2,
         sampleRate: 48000,
-        bitrate: audioBitrate,
+        quality: new Quality(audioBitrate),
         forceTranscode: true,
       },
     })
@@ -203,8 +204,12 @@ export async function transcodeClip(
 
   // No sound: frame by frame into the format's frame at its rate, then silence of the same length.
   const { canvas, ctx } = frame(format)
-  const video = new CanvasSource(canvas, { codec: 'avc', bitrate, keyFrameInterval: 1 })
-  const sound = new AudioBufferSource({ codec: audio, bitrate: audioBitrate })
+  const video = new CanvasSource(canvas, {
+    codec: 'avc',
+    quality: new Quality(bitrate),
+    keyFrameInterval: 1,
+  })
+  const sound = new AudioBufferSource({ codec: audio, quality: new Quality(audioBitrate) })
   output.addVideoTrack(video, { frameRate: fps })
   output.addAudioTrack(sound)
   await output.start()
@@ -252,7 +257,7 @@ export async function withAudio(
       codec: audio,
       numberOfChannels: 2,
       sampleRate: 48000,
-      bitrate: audioBitrate,
+      quality: new Quality(audioBitrate),
       forceTranscode: true,
     },
   })
