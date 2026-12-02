@@ -228,7 +228,7 @@ func TestStepUp(t *testing.T) {
 	}
 }
 
-// The admin-level routes, exactly: people, credentials, the raw YAML and restores, exposure, opting out of step-up,
+// The admin-level routes, exactly: people (unlinking SSO included) and the SSO settings, credentials, the raw YAML and restores, exposure, opting out of step-up,
 // and backups' passphrase, schedule, deletion and restore. The structured config edits are deliberately not here (D12).
 func TestStepUpRoutes(t *testing.T) {
 	h := newHarness(t, nil, fast)
@@ -246,6 +246,7 @@ func TestStepUpRoutes(t *testing.T) {
 		"PUT /api/v1/config", "POST /api/v1/config/snapshots/{id}/restore", "PUT /api/v1/account/step-up",
 		"PUT /api/v1/backups/passphrase", "PUT /api/v1/backups/schedule", "DELETE /api/v1/backups/{name}",
 		"POST /api/v1/backups/{name}/restore",
+		"DELETE /api/v1/users/{id}/sso", "PUT /api/v1/sso",
 	}
 	slices.Sort(got)
 	slices.Sort(want)

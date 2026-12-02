@@ -53,7 +53,10 @@ func (s *Server) Public() http.Handler {
 		s.handle(api, http.MethodPost, "/v1/auth/login/code", Public, s.loginCode)
 		s.handle(api, http.MethodPost, "/v1/auth/passkey/begin", Public, s.passkeyLoginBegin)
 		s.handle(api, http.MethodPost, "/v1/auth/passkey/finish", Public, s.passkeyLoginFinish)
+		s.handle(api, http.MethodPost, "/v1/auth/sso/begin", Public, s.ssoLoginBegin)
+		s.handle(api, http.MethodPost, "/v1/auth/sso/finish", Public, s.ssoFinish) // link and step-up check the session
 		s.handle(api, http.MethodPost, "/v1/auth/step-up", Streamer, s.stepUp)
+		s.handle(api, http.MethodPost, "/v1/auth/step-up/sso", Streamer, s.ssoStepUpBegin)
 		s.handle(api, http.MethodPost, "/v1/auth/step-up/passkey/begin", Streamer, s.stepUpPasskeyBegin)
 		s.handle(api, http.MethodPost, "/v1/auth/step-up/passkey/finish", Streamer, s.stepUpPasskeyFinish)
 		// Everyone's own account.
@@ -70,6 +73,8 @@ func (s *Server) Public() http.Handler {
 		s.handle(api, http.MethodPatch, "/v1/account/passkeys/{pid}", Streamer, s.passkeyRename)
 		s.handle(api, http.MethodDelete, "/v1/account/passkeys/{pid}", Streamer, s.passkeyDelete)
 		s.handleStepUp(api, http.MethodPut, "/v1/account/step-up", Streamer, s.accountStepUp)
+		s.handle(api, http.MethodPost, "/v1/account/sso/link", Streamer, s.ssoLinkBegin)
+		s.handle(api, http.MethodDelete, "/v1/account/sso", Streamer, s.accountSSOUnlink)
 		s.handle(api, http.MethodPost, "/v1/auth/logout", Streamer, s.logout)
 		s.handle(api, http.MethodGet, "/v1/session", Streamer, s.session)
 		s.handle(api, http.MethodPost, "/v1/join", Public, s.join)
@@ -126,6 +131,10 @@ func (s *Server) Public() http.Handler {
 		s.handleStepUp(api, http.MethodDelete, "/v1/users/{id}/sessions", Admin, s.userSessionsEnd)
 		s.handleStepUp(api, http.MethodDelete, "/v1/users/{id}/second-factor", Admin, s.userSecondFactorReset)
 		s.handleStepUp(api, http.MethodPut, "/v1/users/{id}/password", Admin, s.userPassword)
+		s.handleStepUp(api, http.MethodDelete, "/v1/users/{id}/sso", Admin, s.userSSOUnlink)
+		// Single sign-on's settings: a security setting like People's, so under the same step-up (D12, D15).
+		s.handle(api, http.MethodGet, "/v1/sso", Admin, s.ssoSettingsGet)
+		s.handleStepUp(api, http.MethodPut, "/v1/sso", Admin, s.ssoSettingsPut)
 		s.handle(api, http.MethodGet, "/v1/backups", Admin, s.backupsList)
 		s.handle(api, http.MethodPost, "/v1/backups", Admin, s.backupCreate)
 		s.handleStepUp(api, http.MethodPut, "/v1/backups/passphrase", Admin, s.backupPassphrase)

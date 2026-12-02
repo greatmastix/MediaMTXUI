@@ -42,6 +42,7 @@ import (
 	"mtxui/internal/proxy"
 	"mtxui/internal/settings"
 	"mtxui/internal/setup"
+	"mtxui/internal/sso"
 	"mtxui/internal/store"
 	"mtxui/internal/webui"
 )
@@ -77,7 +78,7 @@ func run(args []string) int {
 	case "version":
 		fmt.Printf("mtxui %s (built for MediaMTX %s)\n", buildinfo.Version, buildinfo.MediaMTXVersion)
 		return 0
-	case "setup", "credential", "reset-password":
+	case "setup", "credential", "reset-password", "sso":
 		ctx := context.Background()
 		cfg, err := settings.Load(os.Getenv)
 		if err != nil {
@@ -97,10 +98,12 @@ func run(args []string) int {
 			return cli.Setup(ctx, core, args, streams)
 		case "reset-password":
 			return cli.ResetPassword(ctx, core, args, streams)
+		case "sso":
+			return cli.SSO(ctx, core, args, streams)
 		}
 		return cli.Credential(ctx, core, args, streams)
 	default:
-		fmt.Fprintln(os.Stderr, "usage: mtxui [serve|healthcheck|version|setup-token|setup|credential|reset-password]")
+		fmt.Fprintln(os.Stderr, "usage: mtxui [serve|healthcheck|version|setup-token|setup|credential|reset-password|sso]")
 		return 2
 	}
 }
@@ -283,9 +286,11 @@ func start(ctx context.Context, cfg *settings.Settings, log *slog.Logger, logHub
 		StatusPath: filepath.Join(cfg.DataDir, "portgate-status", portgate.StatusFile),
 		ManualPath: filepath.Join(cfg.DataDir, "state", "exposure-manual.json"),
 	}
+	guard := netguard.New(cfg.StackSubnet)
 	srv := app.New(app.Deps{
 		Settings: cfg, Store: c.store, Sessions: sessions, Hasher: c.hasher, Setup: c.setup,
-		Probe: prober, Audit: c.audit, Live: hub, Config: c.writer, NetGuard: netguard.New(cfg.StackSubnet), Creds: c.creds, Opened: mtxAuth,
+		Probe: prober, Audit: c.audit, Live: hub, Config: c.writer, NetGuard: guard, Creds: c.creds, Opened: mtxAuth,
+		SSO:    sso.New(guard, cfg.Origin()),
 		Kicker: mtxAPI, MTX: mtxAPI, Notes: notes, Logs: logHub,
 		Playback: &mtxconf.APIClient{Base: cfg.MediaMTXURL(settings.MediaMTXPlaybackPort), Principal: principal}, Watch: liveproxy.New(cfg.MediaMTXURL(8888), cfg.MediaMTXURL(8889), mtxAuth.Viewers),
 		Exposure: exposure, Proxy: prox, MTXAuth: mtxAuth,
