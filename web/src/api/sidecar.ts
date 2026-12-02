@@ -18,7 +18,15 @@ const setupStatusSchema = z.object({
   passkeys: z.boolean().optional(),
   /** Sign-in with SSO is on (absent while it is not set up or off). */
   sso: z.boolean().optional(),
+  /** The provider's name for the SSO buttons ("Sign in with Pocket ID"); absent means "SSO". */
+  ssoName: z.string().optional(),
 })
+
+/** What the SSO buttons call the identity provider: the name the admin set, or "SSO". */
+export function ssoLabel(name: string | undefined) {
+  const n = name?.trim() ?? ''
+  return n === '' ? 'SSO' : n
+}
 
 export const sessionSchema = z.object({
   user: z.object({

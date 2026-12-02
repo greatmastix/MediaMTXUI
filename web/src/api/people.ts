@@ -69,6 +69,7 @@ export const unlinkSSO = (id: number) =>
 export const ssoSettingsSchema = z.object({
   issuer: z.string(),
   clientId: z.string(),
+  name: z.string(),
   enabled: z.boolean(),
   redirectUrl: z.string(),
   linked: z.number(),
@@ -81,8 +82,12 @@ export const ssoSettingsQuery = queryOptions({
   queryFn: ({ signal }) => request('GET', '/api/v1/sso', ssoSettingsSchema, undefined, signal),
 })
 
-export const saveSSOSettings = (body: { issuer: string; clientId: string; enabled: boolean }) =>
-  request('PUT', '/api/v1/sso', ssoSettingsSchema, body)
+export const saveSSOSettings = (body: {
+  issuer: string
+  clientId: string
+  name: string
+  enabled: boolean
+}) => request('PUT', '/api/v1/sso', ssoSettingsSchema, body)
 
 export const personSessionsQuery = (id: number) =>
   queryOptions({

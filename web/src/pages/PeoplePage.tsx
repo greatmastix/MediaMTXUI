@@ -23,7 +23,7 @@ import {
   type SSOSettings,
 } from '@/api/people'
 import { streamsQuery, updateStream } from '@/api/streams'
-import { sessionQuery } from '@/api/sidecar'
+import { sessionQuery, ssoLabel } from '@/api/sidecar'
 import { fieldClass } from '@/components/config/SettingsForm'
 import { CopyButton } from '@/components/CopyButton'
 import { StatusPill } from '@/components/StatusPill'
@@ -143,10 +143,16 @@ function SingleSignOnForm({ settings: s }: { settings: SSOSettings }) {
   const queryClient = useQueryClient()
   const [issuer, setIssuer] = useState(s.issuer)
   const [clientId, setClientId] = useState(s.clientId)
+  const [name, setName] = useState(s.name)
   const [enabled, setEnabled] = useState(s.enabled)
   const save = useMutation({
     mutationFn: () =>
-      saveSSOSettings({ issuer: issuer.trim(), clientId: clientId.trim(), enabled }),
+      saveSSOSettings({
+        issuer: issuer.trim(),
+        clientId: clientId.trim(),
+        name: name.trim(),
+        enabled,
+      }),
     onSuccess: async (next) => {
       queryClient.setQueryData(ssoSettingsQuery.queryKey, next)
       await queryClient.invalidateQueries({ queryKey: peopleQuery.queryKey })
@@ -205,6 +211,19 @@ function SingleSignOnForm({ settings: s }: { settings: SSOSettings }) {
             }}
           />
         </label>
+        <label className="space-y-1">
+          <span className="font-medium">Provider name (optional)</span>
+          <input
+            className={fieldClass}
+            value={name}
+            placeholder="SSO"
+            maxLength={40}
+            autoComplete="off"
+            onChange={(e) => {
+              setName(e.target.value)
+            }}
+          />
+        </label>
       </div>
       <label className="flex items-center gap-2">
         <input
@@ -214,7 +233,7 @@ function SingleSignOnForm({ settings: s }: { settings: SSOSettings }) {
             setEnabled(e.target.checked)
           }}
         />
-        <span>Offer &quot;Sign in with SSO&quot;</span>
+        <span>Offer &quot;Sign in with {ssoLabel(name)}&quot;</span>
       </label>
       {s.linked + s.detached > 0 && (
         <p className="text-muted-foreground">

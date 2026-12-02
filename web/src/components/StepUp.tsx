@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { accountQuery, stepUpPasskey, stepUpWith } from '@/api/account'
 import { setStepUpHandler } from '@/api/client'
-import { ssoStepUp } from '@/api/sidecar'
+import { setupQuery, ssoLabel, ssoStepUp } from '@/api/sidecar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -64,6 +64,7 @@ export function StepUpGate() {
       finish(true)
     },
   })
+  const provider = ssoLabel(useQuery(setupQuery).data?.ssoName)
   // A person who signs in with SSO confirms with it too: the provider asks them again and brings them back to this
   // page, where they make the change once more.
   const sso = useMutation({
@@ -112,7 +113,7 @@ export function StepUpGate() {
                 sso.mutate()
               }}
             >
-              Continue with SSO
+              Continue with {provider}
             </Button>
             <Button
               type="button"

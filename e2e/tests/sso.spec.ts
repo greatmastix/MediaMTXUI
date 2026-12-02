@@ -55,7 +55,8 @@ test('sign in with SSO: link, SSO only, an unknown identity refused, unlink', as
   await expect(form.getByTestId('sso-redirect')).toHaveText(`${baseURL}/sso/callback`)
   await form.getByLabel('Issuer URL').fill(issuer)
   await form.getByLabel('Client ID').fill('mtxui')
-  await form.getByLabel('Offer "Sign in with SSO"').check()
+  await form.getByLabel('Provider name (optional)').fill('Dex') // the buttons say "Sign in with Dex"
+  await form.getByLabel('Offer "Sign in with Dex"').check()
   await form.getByRole('button', { name: 'Save' }).click()
   await expect(form.getByRole('status')).toHaveText('Saved.')
   await expect(page.getByTestId('sso-settings')).toContainText('(on, 0 linked)')
@@ -66,7 +67,7 @@ test('sign in with SSO: link, SSO only, an unknown identity refused, unlink', as
   const user = await ctx.newPage()
   await signInAs(user, 'e2e-sso', me.password, '/account')
   const section = user.getByRole('region', { name: 'Single sign-on' })
-  await section.getByRole('button', { name: 'Link with SSO' }).click()
+  await section.getByRole('button', { name: 'Link with Dex' }).click()
   await atProvider(user, 'Alice')
   await expect(user).toHaveURL(`${baseURL}/account`) // code and state are gone from the address bar
   await expect(user.getByTestId('sso-state')).toContainText('You sign in with SSO.')
@@ -79,13 +80,13 @@ test('sign in with SSO: link, SSO only, an unknown identity refused, unlink', as
   await user.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(user.getByRole('alert')).toContainText('This account signs in with SSO')
   await axe(user, 'sign-in with SSO on')
-  await user.getByRole('button', { name: 'Sign in with SSO' }).click()
+  await user.getByRole('button', { name: 'Sign in with Dex' }).click()
   await atProvider(user, 'Alice')
   await expect(user.getByTestId('signed-in-as')).toBeAttached()
 
   // An identity nobody linked is refused; SSO creates nobody.
   await signOut(user)
-  await user.getByRole('button', { name: 'Sign in with SSO' }).click()
+  await user.getByRole('button', { name: 'Sign in with Dex' }).click()
   await atProvider(user, 'Mallory')
   await expect(user.getByRole('alert')).toContainText('not linked to anyone here')
   await expect(user).toHaveURL(`${baseURL}/sso/callback`)
@@ -105,13 +106,13 @@ test('sign in with SSO: link, SSO only, an unknown identity refused, unlink', as
 
   // Off again: the sign-in page is as before.
   form = await ssoSettings(page)
-  await form.getByLabel('Offer "Sign in with SSO"').uncheck()
+  await form.getByLabel('Offer "Sign in with Dex"').uncheck()
   await form.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByTestId('sso-settings')).toContainText('(off)')
   const anon = await browser.newContext()
   const login = await anon.newPage()
   await login.goto('/login')
   await expect(login.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
-  await expect(login.getByRole('button', { name: 'Sign in with SSO' })).toHaveCount(0)
+  await expect(login.getByRole('button', { name: 'Sign in with Dex' })).toHaveCount(0)
   await anon.close()
 })
