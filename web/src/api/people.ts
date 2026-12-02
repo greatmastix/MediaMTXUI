@@ -17,6 +17,8 @@ export const personSchema = z.object({
   createdAt: z.string(),
   totp: z.boolean(),
   passkeys: z.number(),
+  /** active: signs in with SSO only; detached: linked under other SSO settings, or while SSO is off. */
+  sso: z.enum(['active', 'detached']).optional(),
 })
 export type Person = z.infer<typeof personSchema>
 
@@ -59,6 +61,28 @@ export const resetSecondFactor = (id: number) =>
 /** Sets a person's password outright, without the usual rules; they are signed out everywhere (yourself: elsewhere). */
 export const setPassword = (id: number, password: string) =>
   requestNoContent('PUT', `/api/v1/users/${String(id)}/password`, { password })
+
+/** Removes a person's SSO link: their password (and second factors) sign them in again. */
+export const unlinkSSO = (id: number) =>
+  requestNoContent('DELETE', `/api/v1/users/${String(id)}/sso`)
+
+export const ssoSettingsSchema = z.object({
+  issuer: z.string(),
+  clientId: z.string(),
+  enabled: z.boolean(),
+  redirectUrl: z.string(),
+  linked: z.number(),
+  detached: z.number(),
+})
+export type SSOSettings = z.infer<typeof ssoSettingsSchema>
+
+export const ssoSettingsQuery = queryOptions({
+  queryKey: ['sso-settings'],
+  queryFn: ({ signal }) => request('GET', '/api/v1/sso', ssoSettingsSchema, undefined, signal),
+})
+
+export const saveSSOSettings = (body: { issuer: string; clientId: string; enabled: boolean }) =>
+  request('PUT', '/api/v1/sso', ssoSettingsSchema, body)
 
 export const personSessionsQuery = (id: number) =>
   queryOptions({

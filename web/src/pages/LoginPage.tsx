@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { KeyRound } from 'lucide-react'
+import { KeyRound, LogIn } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -12,6 +12,7 @@ import {
   loginCode,
   loginPasskey,
   setupQuery,
+  ssoBegin,
   type Session,
 } from '@/api/sidecar'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -20,6 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { passkeyError, passkeysSupported, signWithPasskey } from '@/lib/webauthn'
+import { leaveFor } from '@/lib/leave'
 
 // Signing in: a password (then, with an authenticator app set up, its code or a recovery code), or a passkey alone.
 
@@ -66,9 +68,17 @@ export function LoginPage({ redirectTo = '/' }: { redirectTo?: string }) {
     mutationFn: () => loginPasskey(signWithPasskey),
     onSuccess: done,
   })
+  // SSO leaves for the identity provider; /sso/callback brings the browser back to redirectTo.
+  const sso = useMutation({
+    mutationFn: () => ssoBegin(redirectTo),
+    onSuccess: ({ url }) => {
+      leaveFor(url)
+    },
+  })
   const { errors } = form.formState
   const offerPasskey = setup.data?.passkeys === true && passkeysSupported()
-  const error = signIn.error ?? second.error ?? passkey.error
+  const offerSSO = setup.data?.sso === true
+  const error = signIn.error ?? second.error ?? passkey.error ?? sso.error
 
   return (
     <div className="grid min-h-dvh place-items-center p-6">
@@ -181,6 +191,20 @@ export function LoginPage({ redirectTo = '/' }: { redirectTo?: string }) {
                   }}
                 >
                   <KeyRound /> Sign in with a passkey
+                </Button>
+              )}
+              {offerSSO && (
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  disabled={sso.isPending || sso.isSuccess}
+                  onClick={() => {
+                    signIn.reset()
+                    passkey.reset()
+                    sso.mutate()
+                  }}
+                >
+                  <LogIn /> Sign in with SSO
                 </Button>
               )}
             </>

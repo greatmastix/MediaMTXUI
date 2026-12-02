@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   KeyRound,
+  Link2,
   LogOut,
   MonitorSmartphone,
   ShieldCheck,
@@ -23,9 +24,11 @@ import {
   totpDisable,
   totpEnable,
   totpSetup,
+  unlinkMySSO,
   type Account,
 } from '@/api/account'
 import { ApiError } from '@/api/client'
+import { setupQuery, ssoLink } from '@/api/sidecar'
 import { fieldClass } from '@/components/config/SettingsForm'
 import { CopyButton } from '@/components/CopyButton'
 import { Button } from '@/components/ui/button'
@@ -33,6 +36,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useNow } from '@/hooks/useNow'
 import { formatSince, formatTime } from '@/lib/format'
 import { createPasskey, passkeyError, passkeysSupported } from '@/lib/webauthn'
+import { leaveFor } from '@/lib/leave'
 
 // Your account, for every role: password, an authenticator app with recovery codes, passkeys, your
 // sessions, and (admins) whether admin-level changes ask you to confirm it is you.
@@ -54,6 +58,7 @@ export function AccountPage() {
           Signed in as <span className="font-medium text-foreground">{a.username}</span> ({a.role}).
         </p>
       </div>
+      {a.sso && <SingleSignOn sso={a.sso} />}
       <Password />
       <Authenticator account={a} />
       <Passkeys account={a} />
@@ -80,6 +85,73 @@ function Section({
       </h2>
       {children}
     </section>
+  )
+}
+
+/** Single sign-on (shown only once an admin set it up, or while you have a link). */
+function SingleSignOn({ sso }: { sso: NonNullable<Account['sso']> }) {
+  const queryClient = useQueryClient()
+  const on = useQuery(setupQuery).data?.sso === true
+  const link = useMutation({
+    mutationFn: () => ssoLink('/account'),
+    onSuccess: ({ url }) => {
+      leaveFor(url)
+    },
+  })
+  const unlink = useMutation({
+    mutationFn: unlinkMySSO,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: accountQuery.queryKey }),
+  })
+  const error = link.error ?? unlink.error
+  return (
+    <Section title="Single sign-on" icon={Link2}>
+      {sso.linked ? (
+        <p className="text-sm" data-testid="sso-state">
+          {sso.active
+            ? 'You sign in with SSO. Your password, authenticator app and passkeys are kept, but do not sign you in while your account is linked.'
+            : 'Your account is linked, but SSO is switched off or was set up anew, so you sign in with your password as before. Link again to use SSO.'}
+          {sso.linkedAt && ` Linked ${formatTime(sso.linkedAt)}.`}
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Sign in with this server&apos;s identity provider instead. Once linked, SSO is the only
+          way you sign in and confirm it&apos;s you: your password, authenticator app and passkeys
+          stop working for that (they are kept, and work again if you unlink).
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {on && (!sso.linked || !sso.active) && (
+          <Button
+            size="sm"
+            disabled={link.isPending || link.isSuccess}
+            onClick={() => {
+              unlink.reset()
+              link.mutate()
+            }}
+          >
+            {sso.linked ? 'Link again' : 'Link with SSO'}
+          </Button>
+        )}
+        {sso.linked && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={unlink.isPending}
+            onClick={() => {
+              link.reset()
+              unlink.mutate()
+            }}
+          >
+            Unlink
+          </Button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {errorText(error, 'That did not work.')}
+        </p>
+      )}
+    </Section>
   )
 }
 

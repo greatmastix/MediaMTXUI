@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 
 import { accountQuery, stepUpPasskey, stepUpWith } from '@/api/account'
 import { setStepUpHandler } from '@/api/client'
+import { ssoStepUp } from '@/api/sidecar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { passkeyError, passkeysSupported, signWithPasskey } from '@/lib/webauthn'
+import { leaveFor } from '@/lib/leave'
 
 // Step-up: an admin-level change made more than an hour after the session last proved who it is
 // stops at "Confirm it's you": the password, a code from the authenticator app, or a passkey. Then the change goes
@@ -62,8 +64,70 @@ export function StepUpGate() {
       finish(true)
     },
   })
+  // A person who signs in with SSO confirms with it too: the provider asks them again and brings them back to this
+  // page, where they make the change once more.
+  const sso = useMutation({
+    mutationFn: () => ssoStepUp(window.location.pathname + window.location.search),
+    onSuccess: ({ url }) => {
+      leaveFor(url)
+    },
+  })
   const a = account.data
-  const error = confirm.error ?? passkey.error
+  const error = confirm.error ?? passkey.error ?? sso.error
+  if (a?.sso?.active) {
+    return (
+      <dialog
+        ref={dialog}
+        aria-labelledby="stepup-title"
+        className="m-auto w-full max-w-sm rounded-xl border bg-card p-0 text-card-foreground backdrop:bg-black/60"
+        onCancel={(e) => {
+          e.preventDefault()
+          finish(false)
+        }}
+      >
+        <div className="space-y-4 p-5">
+          <div className="space-y-1">
+            <h2
+              id="stepup-title"
+              className="flex items-center gap-2 font-heading text-lg font-semibold"
+            >
+              <ShieldCheck className="size-5 text-signal" aria-hidden /> Confirm it&apos;s you
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              This change needs you to confirm who you are (once an hour). You sign in with SSO, so
+              you confirm there; you come back to this page and make the change again.
+            </p>
+          </div>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error.message}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              autoFocus
+              disabled={sso.isPending || sso.isSuccess}
+              onClick={() => {
+                sso.mutate()
+              }}
+            >
+              Continue with SSO
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                finish(false)
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      </dialog>
+    )
+  }
 
   return (
     <dialog

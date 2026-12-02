@@ -102,6 +102,14 @@ const joinRoute = createRoute({
   component: lazyRouteComponent(() => import('@/pages/JoinPage'), 'JoinPage'),
 })
 
+// Where the identity provider sends the browser back after SSO (sign-in, linking, "Confirm it's you"): no guards,
+// the page finishes what this browser started and moves on.
+const ssoCallbackRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sso/callback',
+  component: lazyRouteComponent(() => import('@/pages/SsoCallbackPage'), 'SsoCallbackPage'),
+})
+
 // A public stream's watch link: no sign-in, no setup check (it only ever shows public streams).
 const PublicWatchPage = lazyRouteComponent(
   () => import('@/pages/PublicWatchPage'),
@@ -397,6 +405,7 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   joinRoute,
   publicWatchRoute,
+  ssoCallbackRoute,
   appRoute.addChildren([
     dashboardRoute,
     streamsRoute,

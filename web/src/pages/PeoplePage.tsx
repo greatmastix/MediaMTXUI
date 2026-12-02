@@ -17,6 +17,10 @@ import {
   resetSecondFactor,
   setDisabled,
   setPassword,
+  saveSSOSettings,
+  ssoSettingsQuery,
+  unlinkSSO,
+  type SSOSettings,
 } from '@/api/people'
 import { streamsQuery, updateStream } from '@/api/streams'
 import { sessionQuery } from '@/api/sidecar'
@@ -110,7 +114,136 @@ export function PeoplePage() {
       ) : (
         <PeopleTable people={people.data} onCode={setCode} />
       )}
+      <SingleSignOnSettings />
     </div>
+  )
+}
+
+/**
+ * Single sign-on (optional): an OpenID Connect provider, as a public client with PKCE. Closed until opened, so a
+ * server without it looks as before.
+ */
+function SingleSignOnSettings() {
+  const settings = useQuery(ssoSettingsQuery)
+  const s = settings.data
+  return (
+    <details className="group max-w-3xl rounded-xl border bg-card" data-testid="sso-settings">
+      <summary className="cursor-pointer list-none p-4 font-medium">
+        Single sign-on{' '}
+        <span className="text-sm font-normal text-muted-foreground">
+          {s ? (s.enabled ? `(on, ${String(s.linked)} linked)` : '(off)') : ''}
+        </span>
+      </summary>
+      {s && (
+        <SingleSignOnForm key={`${s.issuer} ${s.clientId} ${String(s.enabled)}`} settings={s} />
+      )}
+    </details>
+  )
+}
+
+function SingleSignOnForm({ settings: s }: { settings: SSOSettings }) {
+  const queryClient = useQueryClient()
+  const [issuer, setIssuer] = useState(s.issuer)
+  const [clientId, setClientId] = useState(s.clientId)
+  const [enabled, setEnabled] = useState(s.enabled)
+  const save = useMutation({
+    mutationFn: () =>
+      saveSSOSettings({ issuer: issuer.trim(), clientId: clientId.trim(), enabled }),
+    onSuccess: async (next) => {
+      queryClient.setQueryData(ssoSettingsQuery.queryKey, next)
+      await queryClient.invalidateQueries({ queryKey: peopleQuery.queryKey })
+    },
+  })
+  const detaches = s.linked > 0 && (issuer.trim() !== s.issuer || clientId.trim() !== s.clientId)
+  return (
+    <form
+      className="space-y-3 border-t p-4 text-sm"
+      aria-label="Single sign-on"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save.mutate()
+      }}
+    >
+      <p className="text-muted-foreground">
+        Lets people sign in with your identity provider (OpenID Connect) instead of a password. Each
+        person links their own account on their Account page; nobody is created and roles stay here.
+        Once someone is linked, SSO is the only way they sign in: their password, authenticator app
+        and passkeys are kept but refused. If the provider fails, run{' '}
+        <code className="font-mono">mtxui sso disable</code> on the server to switch it off.
+      </p>
+      <p>
+        At the provider, add a <strong>public</strong> client (no secret, PKCE) with this redirect
+        URI:
+      </p>
+      <p className="flex items-center gap-2">
+        <code className="font-mono break-all" data-testid="sso-redirect">
+          {s.redirectUrl}
+        </code>
+        <CopyButton text={s.redirectUrl} label="the redirect URI" />
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="space-y-1">
+          <span className="font-medium">Issuer URL</span>
+          <input
+            className={fieldClass}
+            value={issuer}
+            placeholder="https://id.example.com"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => {
+              setIssuer(e.target.value)
+            }}
+          />
+        </label>
+        <label className="space-y-1">
+          <span className="font-medium">Client ID</span>
+          <input
+            className={fieldClass}
+            value={clientId}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => {
+              setClientId(e.target.value)
+            }}
+          />
+        </label>
+      </div>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(e) => {
+            setEnabled(e.target.checked)
+          }}
+        />
+        <span>Offer &quot;Sign in with SSO&quot;</span>
+      </label>
+      {s.linked + s.detached > 0 && (
+        <p className="text-muted-foreground">
+          {String(s.linked)} linked
+          {s.detached > 0 &&
+            `; ${String(s.detached)} linked under earlier settings (they sign in with their password until they link again)`}
+          .
+        </p>
+      )}
+      {detaches && (
+        <p role="note" className="text-warning">
+          A new issuer or client ID detaches everyone linked: they sign in with their password again
+          until they link anew.
+        </p>
+      )}
+      {save.error && (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>
+            {errorText(save.error, 'The settings were not saved.')}
+          </AlertDescription>
+        </Alert>
+      )}
+      {save.isSuccess && <p role="status">Saved.</p>}
+      <Button type="submit" disabled={save.isPending}>
+        Save
+      </Button>
+    </form>
   )
 }
 
@@ -291,6 +424,11 @@ function PeopleTable({ people, onCode }: { people: Person[]; onCode: (inv: Invit
                       <StatusPill tone="neutral">Disabled</StatusPill>
                     ) : (
                       <StatusPill tone="good">Active</StatusPill>
+                    )}
+                    {p.sso === 'active' && (
+                      <span className="ml-1 text-xs text-muted-foreground" data-testid="sso">
+                        SSO
+                      </span>
                     )}
                     {(p.totp || p.passkeys > 0) && (
                       <span
@@ -564,6 +702,7 @@ function PersonAccess({ person: p, self }: { person: Person; self: boolean }) {
   })
   const signOut = useMutation({ mutationFn: () => endSessions(p.id), onSuccess: refresh })
   const reset = useMutation({ mutationFn: () => resetSecondFactor(p.id), onSuccess: refresh })
+  const unlink = useMutation({ mutationFn: () => unlinkSSO(p.id), onSuccess: refresh })
   const [settingPassword, setSettingPassword] = useState(false)
   const password = useMutation({
     mutationFn: (pw: string) => setPassword(p.id, pw),
@@ -573,7 +712,7 @@ function PersonAccess({ person: p, self }: { person: Person; self: boolean }) {
     },
   })
   const n = sessions.data?.length ?? 0
-  const error = disable.error ?? signOut.error ?? reset.error ?? password.error
+  const error = disable.error ?? signOut.error ?? reset.error ?? password.error ?? unlink.error
   if (p.pending) {
     // Not joined yet: instead of passing on the join code, an admin may set the password.
     return (
@@ -629,7 +768,9 @@ function PersonAccess({ person: p, self }: { person: Person; self: boolean }) {
       <p className="text-muted-foreground">
         {sessions.data ? `Signed in ${String(n)} time${n === 1 ? '' : 's'}` : 'Sessions…'}
         {p.totp ? '; uses an authenticator app' : ''}
-        {p.passkeys > 0 ? `; ${String(p.passkeys)} passkey${p.passkeys === 1 ? '' : 's'}` : ''}.
+        {p.passkeys > 0 ? `; ${String(p.passkeys)} passkey${p.passkeys === 1 ? '' : 's'}` : ''}
+        {p.sso === 'active' ? '; signs in with SSO only' : ''}
+        {p.sso === 'detached' ? '; linked to SSO under earlier settings' : ''}.
       </p>
       <div className="flex flex-wrap gap-2">
         {n > 0 && (
@@ -668,6 +809,18 @@ function PersonAccess({ person: p, self }: { person: Person; self: boolean }) {
             Reset second factor
           </Button>
         )}
+        {p.sso && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={unlink.isPending}
+            onClick={() => {
+              unlink.mutate()
+            }}
+          >
+            Unlink SSO
+          </Button>
+        )}
         {!settingPassword && (
           <Button
             size="sm"
@@ -700,6 +853,11 @@ function PersonAccess({ person: p, self }: { person: Person; self: boolean }) {
           {self
             ? 'You stay signed in here; your other sessions ended.'
             : `${p.username} was signed out everywhere and signs in with the new password.`}
+        </p>
+      )}
+      {unlink.isSuccess && (
+        <p role="status">
+          Unlinked: {p.username} signs in with their password (and second factor) again.
         </p>
       )}
       {reset.isSuccess && (

@@ -24,6 +24,10 @@ export const accountSchema = z.object({
   stepUpOptOut: z.boolean(),
   verifiedAt: z.string().nullable(),
   stepUpDue: z.boolean(),
+  /** Single sign-on: absent while it is not set up (or off, for someone never linked). */
+  sso: z
+    .object({ linked: z.boolean(), active: z.boolean(), linkedAt: z.string().nullable() })
+    .optional(),
 })
 export type Account = z.infer<typeof accountSchema>
 
@@ -31,6 +35,9 @@ export const accountQuery = queryOptions({
   queryKey: ['account'],
   queryFn: ({ signal }) => request('GET', '/api/v1/account', accountSchema, undefined, signal),
 })
+
+/** Removes your own SSO link: your password (and second factors) sign you in again. */
+export const unlinkMySSO = () => requestNoContent('DELETE', '/api/v1/account/sso')
 
 export const changePassword = (current: string, next: string) =>
   requestNoContent('POST', '/api/v1/account/password', { current, new: next })
