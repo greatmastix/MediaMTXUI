@@ -1,4 +1,4 @@
 # Written by `./dev bump-mediamtx`. The vendored spec must match upstream at this version byte for byte.
-version=1.21.3
-url=https://raw.githubusercontent.com/bluenviron/mediamtx/v1.21.3/api/openapi.yaml
-sha256=b372bd2bbbf0501713c1c43f304c6b628889642a97ae0225783425fc1589c0e7
+version=1.22.0
+url=https://raw.githubusercontent.com/bluenviron/mediamtx/v1.22.0/api/openapi.yaml
+sha256=439ef8615fc47ed38632af353d33946aac903aec015f540301dcf23662a12cf0

@@ -9,7 +9,7 @@ export function useStreamLive(name: string) {
     online: path?.online ?? false,
     /** Something plays: the stream, or its holding screen while nobody streams. */
     available: path?.available ?? false,
-    viewers: path?.readers?.length ?? 0,
+    viewers: path?.readerCount ?? 0,
     inBps: live.rates.get(name)?.inBps,
     ratesAt: live.ratesAt,
     path,

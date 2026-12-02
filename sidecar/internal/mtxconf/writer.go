@@ -37,9 +37,15 @@ type Writer struct {
 	// for a running stack; zero (tests without MediaMTX) writes at once.
 	MinGap time.Duration
 
+	// OnInvalid, when set, hears whenever the file in place stops or starts passing validation (message "" when
+	// it passes again). See Invalid.
+	OnInvalid func(message string)
+
 	mu        sync.Mutex
 	last      string    // SHA-256 of the file as last written or reconciled
 	lastWrite time.Time // when the file was last written (under the lock)
+	checked   bool      // the file in place has been validated since the sidecar started
+	invalid   string    // why the file in place fails validation, or ""
 }
 
 // ReloadGap is Writer.MinGap for a running stack: MediaMTX's one second, with a margin.
@@ -101,8 +107,29 @@ func (w *Writer) writeLocked(ctx context.Context, content []byte, author, reason
 	snap, err := w.Store.InsertSnapshot(ctx, content, author, reason)
 	if err == nil {
 		w.remember(snap.SHA256)
+		w.setInvalid("")
 	}
 	return snap, err
+}
+
+// Invalid says why the file in place fails validation, or "". It is set only by the check after a start: a file the
+// sidecar wrote itself, still unchanged, that today's checks refuse, which happens when a MediaMTX upgrade validates
+// more strictly than the release that accepted the file. The sidecar leaves such a file alone (MediaMTX will not
+// start on it) for an admin to fix; any successful write or valid outside edit clears it.
+func (w *Writer) Invalid() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.invalid
+}
+
+func (w *Writer) setInvalid(message string) {
+	w.mu.Lock()
+	changed := w.invalid != message
+	w.invalid = message
+	w.mu.Unlock()
+	if changed && w.OnInvalid != nil {
+		w.OnInvalid(message)
+	}
 }
 
 // Current returns the file as it is now, with its SHA-256 (hex).
@@ -251,12 +278,14 @@ type Outcome struct {
 	Message  string // empty when nothing needed doing
 	Notable  bool
 	Rejected []byte // an invalid file that was replaced, for the audit log
+	Invalid  bool   // the file in place fails validation and was left alone (Writer.Invalid says why)
 }
 
 // Reconcile makes sure a valid file is in place and the history knows it: it writes seed when there is no file and no
 // history (the last snapshot when there is history), adopts a valid file the database has not seen, records a valid
 // outside edit as a snapshot, and replaces an invalid one with the last good snapshot (MediaMTX exits on an invalid
-// reload and would crash-loop on the file at start). It runs before MediaMTX starts and then every few
+// reload and would crash-loop on the file at start). The first run after a start also validates an unchanged file
+// and only reports it when it fails (see Invalid). It runs before MediaMTX starts and then every few
 // seconds (Watch). It holds the writer's lock, so the sidecar's own writes never look like outside edits.
 func (w *Writer) Reconcile(ctx context.Context, seed []byte) (Outcome, error) {
 	unlock, err := w.lock()
@@ -286,8 +315,26 @@ func (w *Writer) Reconcile(ctx context.Context, seed []byte) (Outcome, error) {
 		return Outcome{}, err
 	}
 	sum := sha(current)
+	w.mu.Lock()
+	first := !w.checked
+	w.checked = true
+	w.mu.Unlock()
 	if snapErr == nil && latest.SHA256 == sum {
 		w.remember(sum)
+		if !first {
+			return Outcome{}, nil
+		}
+		// The first look after a start validates even the file the sidecar wrote: a MediaMTX upgrade may refuse
+		// what the previous release accepted. Restoring a snapshot would undo later edits, so it is only reported.
+		if verr := w.Validate(ctx, current); verr != nil {
+			if errors.Is(verr, context.Canceled) || errors.Is(verr, context.DeadlineExceeded) {
+				return Outcome{}, verr
+			}
+			msg := fmt.Sprintf("mediamtx.yml does not pass this version's checks (%v). MediaMTX will not start until "+
+				"it is fixed: edit it in Config → Raw, or restore an older version from the config history.", verr)
+			w.setInvalid(msg)
+			return Outcome{Message: msg, Notable: true, Invalid: true}, nil
+		}
 		return Outcome{}, nil
 	}
 	if verr := w.Validate(ctx, current); verr != nil {
@@ -319,6 +366,7 @@ func (w *Writer) Reconcile(ctx context.Context, seed []byte) (Outcome, error) {
 		return Outcome{}, err
 	}
 	w.remember(sum)
+	w.setInvalid("")
 	return Outcome{
 		Message: fmt.Sprintf("mediamtx.yml was changed outside the sidecar; the change is valid and was recorded as snapshot %d", snap.ID),
 		Notable: true,

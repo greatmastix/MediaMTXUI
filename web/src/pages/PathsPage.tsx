@@ -122,7 +122,7 @@ export function PathsPage() {
                       {(p.tracks2 ?? []).map((t) => t.codec).join(', ') || '–'}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatCount(p.readers?.length ?? 0)}
+                      {formatCount(p.readerCount ?? 0)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatBitrate(rate?.inBps)}

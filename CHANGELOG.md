@@ -15,11 +15,29 @@ any add-on file you use, such as `compose.lan.yaml`), then `docker compose pull 
   says it next to the version. The sidecar asks GitHub once a day; switch it off on the dashboard, or with
   `MTXUI_UPDATE_CHECK=off`. See [Upgrading](docs/upgrading.md#knowing-when-there-is-a-new-version).
 
+### Changed
+
+- **MediaMTX 1.22.0** (with 1.21.4's fixes). Among them: SRT and MPEG-TS sources keep their timestamps and read AAC
+  split across packets; RTSP sources in MPEG-TS demux mode reconnect after a drop again; WebRTC peers that fail to
+  write are closed instead of hanging; failed holding-screen starts no longer leave work running.
+- **MediaMTX 1.22 checks the config more strictly.** It refuses credentials in `fallback` and `sourceRedirect` URLs,
+  upper-case schemes in forward destinations, and invalid values in `pathDefaults` even when no path uses them. The
+  sidecar now checks `mediamtx.yml` at every start: if the file in place fails, admins see a warning with MediaMTX's
+  reason, and the file is left as it is for them to fix (Config → Raw, or the config history).
+- The event stream no longer carries the list of every viewer of every path: counts come from MediaMTX's new
+  `readerCount`, and a path's page loads its readers when the count changes. Busy streams send far less.
+- Go, web and test dependencies updated (chi 5.5, goose 3.30, SQLite 1.64, React 19.3.1, Vite 8.4, Playwright 1.65,
+  among others).
+
 ### Security
 
 - **Go 1.27.4** for the sidecar, with security fixes in `net/http` among others, and golang.org/x/net v0.62.0 (with
   crypto, sys, sync and text).
 - seroval 1.7.7 in the web app (two moderate advisories in 1.6.8; the app never serializes untrusted input with it).
+- MediaMTX 1.22.0's security fixes: a crafted RTMP message could crash MediaMTX (unbounded nesting); RTSP over
+  WebSocket could be made to buffer unbounded memory, and half-open connections were never closed; HLS and WebRTC
+  could redirect to another site; the Control API now hides more secrets (SRT passphrases, bearer tokens,
+  credentials inside URLs).
 
 ## [1.4.0] - 2026-10-25
 

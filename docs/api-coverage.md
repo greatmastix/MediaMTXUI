@@ -2,14 +2,14 @@
 
 # MediaMTX API coverage
 
-Every operation of the MediaMTX v1.21.3 Control API (`spec/mediamtx/openapi.yaml`, 56 operations) and how this project uses it.
+Every operation of the MediaMTX v1.22.0 Control API (`spec/mediamtx/openapi.yaml`, 60 operations) and how this project uses it.
 **Access** is the minimum UI role for which the sidecar's API proxy forwards the call: `viewer` < `operator` < `admin`.
 `sidecar` operations are called only by the sidecar itself and never proxied for browsers; `unused` ones are never called.
 
 | Access | Operations |
 |---|---|
-| viewer | 5 |
-| operator | 32 |
+| viewer | 7 |
+| operator | 34 |
 | admin | 2 |
 | sidecar | 4 |
 | unused | 13 |
@@ -41,16 +41,20 @@ Every operation of the MediaMTX v1.21.3 Control API (`spec/mediamtx/openapi.yaml
 | `hlssessionsKick` | POST | `/v3/hls/sessions/kick/{id}` | Connections | 2 | operator |  |
 | `pathsList` | GET | `/v3/paths/list` | Paths | 2 | viewer |  |
 | `pathsGet` | GET | `/v3/paths/get/{name}` | Paths | 2 | viewer |  |
+| `pathsReadersList` | GET | `/v3/paths/readers/list` | Paths | 2 | viewer | A path's readers, paged (from 1.22; the path's own `readers` array is deprecated). Only ids and types, as in pathsGet. |
+| `pathsReadersGet` | GET | `/v3/paths/readers/get` | Paths | 2 | viewer |  |
 | `pathsForwardDestsList` | GET | `/v3/paths/forward-dests/list` | Paths | 3 | admin | Items carry the deprecated `conf` (destination URL with credentials or stream key, WHIP bearer token); the proxy must strip it. |
 | `pathsForwardDestsGet` | GET | `/v3/paths/forward-dests/get` | Paths | 3 | admin | Same secrets as pathsForwardDestsList. |
 | `pathsStaticSourcesGet` | GET | `/v3/paths/static-sources/get/{name}` | Paths | 2 | operator | Includes the upstream camera or server address. |
 | `rtspConnsList` | GET | `/v3/rtsp/conns/list` | Connections | 2 | operator | Includes client addresses. |
 | `rtspConnsGet` | GET | `/v3/rtsp/conns/get/{id}` | Connections | 2 | operator |  |
+| `rtspConnsKick` | POST | `/v3/rtsp/conns/kick/{id}` | Connections | 2 | operator | Closes the whole connection with its sessions (from 1.22). |
 | `rtspSessionsList` | GET | `/v3/rtsp/sessions/list` | Connections | 2 | operator |  |
 | `rtspSessionsGet` | GET | `/v3/rtsp/sessions/get/{id}` | Connections | 2 | operator |  |
 | `rtspSessionsKick` | POST | `/v3/rtsp/sessions/kick/{id}` | Connections | 2 | operator |  |
 | `rtspsConnsList` | GET | `/v3/rtsps/conns/list` | Connections | 2 | operator |  |
 | `rtspsConnsGet` | GET | `/v3/rtsps/conns/get/{id}` | Connections | 2 | operator |  |
+| `rtspsConnsKick` | POST | `/v3/rtsps/conns/kick/{id}` | Connections | 2 | operator | Closes the whole connection with its sessions (from 1.22). |
 | `rtspsSessionsList` | GET | `/v3/rtsps/sessions/list` | Connections | 2 | operator |  |
 | `rtspsSessionsGet` | GET | `/v3/rtsps/sessions/get/{id}` | Connections | 2 | operator |  |
 | `rtspsSessionsKick` | POST | `/v3/rtsps/sessions/kick/{id}` | Connections | 2 | operator |  |

@@ -291,6 +291,45 @@ func TestReconcile(t *testing.T) {
 	}
 }
 
+// After an upgrade, MediaMTX may refuse a file the previous release accepted. The first look after a start finds it,
+// reports it and leaves the file alone; a valid write clears it.
+func TestReconcileReportsFileRefusedAfterUpgrade(t *testing.T) {
+	ctx := context.Background()
+	before, _ := newWriter(t, fakeChecker{})
+	good := seed(t, params)
+	if _, err := before.Reconcile(ctx, good); err != nil {
+		t.Fatal(err)
+	}
+
+	after := &Writer{
+		Path: before.Path, LockPath: before.LockPath, Rules: before.Rules, Store: before.Store,
+		Checker: fakeChecker{err: errors.New("pathDefaults: invalid 'rpiCameraWidth' value")},
+	}
+	var heard []string
+	after.OnInvalid = func(m string) { heard = append(heard, m) }
+	out, err := after.Reconcile(ctx, good)
+	if err != nil || !out.Invalid || !out.Notable || !strings.Contains(out.Message, "rpiCameraWidth") {
+		t.Fatalf("first look after the upgrade: %+v %v", out, err)
+	}
+	if got, _ := os.ReadFile(after.Path); string(got) != string(good) {
+		t.Fatal("the refused file was changed")
+	}
+	if after.Invalid() == "" || len(heard) != 1 || heard[0] == "" {
+		t.Fatalf("Invalid %q, heard %q", after.Invalid(), heard)
+	}
+	if out, err := after.Reconcile(ctx, good); err != nil || out.Message != "" {
+		t.Fatalf("later looks validate only changes: %+v %v", out, err)
+	}
+
+	after.Checker = fakeChecker{}
+	if _, err := after.Write(ctx, append(append([]byte{}, good...), "# fixed\n"...), "admin", "fix"); err != nil {
+		t.Fatal(err)
+	}
+	if after.Invalid() != "" || len(heard) != 2 || heard[1] != "" {
+		t.Fatalf("after a valid write: Invalid %q, heard %q", after.Invalid(), heard)
+	}
+}
+
 // The S4 cases, through the real validation pipeline: the sidecar's rules plus MediaMTX's --validate-conf.
 func TestPipelineRejectsS4Cases(t *testing.T) {
 	v := Validator{Bin: mtxtest.Bin(t)}

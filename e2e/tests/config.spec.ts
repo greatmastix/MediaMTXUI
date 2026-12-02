@@ -321,7 +321,8 @@ test('at debug level, the logs hide the credentials MediaMTX logs', async ({
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(page.getByTestId('saved-note')).toContainText('Saved as version')
 
-    // MediaMTX posts the credentials of a connection to the sidecar and, at debug level, logs that request whole.
+    // MediaMTX posts the credentials of a connection to the sidecar. At debug level 1.21.3 logged that request
+    // whole; from 1.21.4 it logs only the body's size. The viewer still redacts older files (internal/logs).
     const secret = `S3CR3T${String(Date.now())}`
     const probe = 'e2e-debug-probe'
     const res = await request.get('http://mediamtx:8888/test/index.m3u8', {
@@ -329,15 +330,18 @@ test('at debug level, the logs hide the credentials MediaMTX logs', async ({
     })
     expect(res.status()).toBe(401)
 
-    const body = `"user":"${probe}","password":"<redacted>","token":"<redacted>"`
+    const authLine = /\(body of \d+ bytes\)/
     await expect
       .poll(async () => {
-        const r = await request.get(`/api/v1/logs?source=mediamtx&q=${probe}&limit=2000`)
+        const r = await request.get('/api/v1/logs?source=mediamtx&q=body%20of&limit=2000')
         return JSON.stringify(await r.json())
       })
-      .toContain(body.replaceAll('"', '\\"'))
+      .toMatch(authLine)
+    const search = await (
+      await request.get(`/api/v1/logs?source=mediamtx&q=${probe}&limit=2000`)
+    ).text()
+    expect(search).not.toContain(secret)
     const download = await (await request.get('/api/v1/logs/download')).text()
-    expect(download).toContain(body)
     expect(download).not.toContain(secret)
 
     await page.goto('/logs')
@@ -345,10 +349,14 @@ test('at debug level, the logs hide the credentials MediaMTX logs', async ({
       'MediaMTX logs at debug level.',
     )
     await page.getByRole('button', { name: 'Stop following' }).click()
-    await page.getByLabel('Containing').fill(probe)
+    await page.getByLabel('Containing').fill('body of')
     await page.getByRole('button', { name: 'Show' }).click()
-    const lines = page.getByTestId('log-line')
-    await expect(lines.filter({ hasText: body }).first()).toBeVisible()
+    await expect(
+      page
+        .getByTestId('log-line')
+        .filter({ hasText: /body of \d+ bytes/ })
+        .first(),
+    ).toBeVisible()
     await expect(page.locator('body')).not.toContainText(secret)
   } finally {
     const res = await request.patch('/api/v1/config/global', {

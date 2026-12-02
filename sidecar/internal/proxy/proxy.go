@@ -130,15 +130,21 @@ func (p *Proxy) match(method, path string) (rt *route, param string, found bool)
 
 var (
 	uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-	errBadParam = errors.New("invalid parameter")
+	// searchPattern: a search is a substring of a path name, so it takes the same characters.
+	searchPattern = regexp.MustCompile(`^[0-9A-Za-z_.\-/]{0,255}$`)
+	errBadParam   = errors.New("invalid parameter")
 )
 
 // validParam checks a path or query parameter by name: path names by MediaMTX's (stricter) rules, ids as UUIDs,
-// page numbers as small integers, times as RFC 3339.
+// page numbers as small integers, times as RFC 3339, searches as path name characters.
 func validParam(name, v string) error {
 	switch name {
 	case "name", "path":
 		return pathname.Valid(v)
+	case "search":
+		if !searchPattern.MatchString(v) {
+			return errBadParam
+		}
 	case "id":
 		if !uuidPattern.MatchString(v) {
 			return errBadParam

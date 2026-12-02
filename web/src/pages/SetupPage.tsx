@@ -27,7 +27,7 @@ const schema = z
     rtmp: z.boolean(),
     srt: z.boolean(),
   })
-  .refine((v) => v.password === v.confirm, { message: 'The passwords differ.', path: ['confirm'] })
+  .refine((v) => v.password === v.confirm, { error: 'The passwords differ.', path: ['confirm'] })
 
 type Values = z.infer<typeof schema>
 

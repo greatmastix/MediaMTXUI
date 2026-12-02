@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -162,14 +163,21 @@ func (v *Verifier) compare(ctx context.Context, checks []check) (off []string, a
 	return off, true
 }
 
+// redacted is what MediaMTX's API reports in place of a secret (from 1.21.4): a whole value such as
+// srtReadPassphrase or whepBearerToken, or the user and password inside a URL ("rtsp://<redacted>:<redacted>@host").
+const redacted = "<redacted>"
+
 // sameSetting compares a value as written with MediaMTX's report of it: durations by length ("1m" and "1m0s"),
-// empty and null alike, numbers by value.
+// empty and null alike, numbers by value, and a redacted report as matching any non-empty value of its shape.
 func sameSetting(effective, written any) bool {
 	if written == nil || written == "" {
 		return effective == nil || effective == "" || reflect.DeepEqual(effective, []any{})
 	}
 	if ws, ok := written.(string); ok {
 		if es, ok := effective.(string); ok {
+			if strings.Contains(es, redacted) {
+				return matchesRedacted(es, ws)
+			}
 			wd, werr := time.ParseDuration(ws)
 			ed, eerr := time.ParseDuration(es)
 			if werr == nil && eerr == nil {
@@ -180,6 +188,23 @@ func sameSetting(effective, written any) bool {
 	a, _ := json.Marshal(effective)
 	b, _ := json.Marshal(written)
 	return string(a) == string(b)
+}
+
+// matchesRedacted reports whether written fits a report in which every "<redacted>" stands for a non-empty secret:
+// the text around the placeholders must match exactly.
+func matchesRedacted(report, written string) bool {
+	parts := strings.Split(report, redacted)
+	var b strings.Builder
+	b.WriteString("^")
+	for i, part := range parts {
+		if i > 0 {
+			b.WriteString("(?s:.+?)")
+		}
+		b.WriteString(regexp.QuoteMeta(part))
+	}
+	b.WriteString("$")
+	re, err := regexp.Compile(b.String())
+	return err == nil && re.MatchString(written)
 }
 
 // changedSettings lists what to read back for the difference between two configs: changed global settings and path

@@ -46,7 +46,7 @@ const testPath = {
     { codec: 'H264', codecProps: { width: 1280, height: 720 } },
     { codec: 'Opus', codecProps: { channelCount: 2 } },
   ],
-  readers: [{ type: 'hlsSession', id: '99999999-2222-3333-4444-555555555555' }],
+  readerCount: 1, // the event stream drops the deprecated readers array
   inboundBytes: 1_000_000,
   outboundBytes: 3_000_000,
 }
@@ -54,7 +54,7 @@ const testPath = {
 const liveSnapshot = snapshot(
   {
     info: { value: { version: 'v1.21.1', started: '2026-09-29T09:00:00Z' } },
-    paths: { items: [testPath, { name: 'idle', confName: 'idle', online: false, readers: [] }] },
+    paths: { items: [testPath, { name: 'idle', confName: 'idle', online: false, readerCount: 0 }] },
     rtspSessions: {
       items: [
         {
@@ -62,7 +62,7 @@ const liveSnapshot = snapshot(
           remoteAddr: '172.29.44.9:40000',
           path: 'test',
           state: 'publish',
-          transport: 'TCP',
+          transportProtocol: 'TCP',
           user: 'devpub',
           created: '2026-09-29T10:00:00Z',
           inboundBytes: 1_000_000,
@@ -331,14 +331,27 @@ describe('paths', () => {
   })
 
   it('shows a path with its tracks and readers, and follows it live', async () => {
-    fakeSidecar({ session: adminSession })
+    const { calls } = fakeSidecar(
+      { session: adminSession },
+      {
+        'GET /api/mtx/v3/paths/readers/list': () =>
+          Response.json({
+            itemCount: 1,
+            pageCount: 1,
+            items: [{ type: 'hlsSession', id: '99999999-2222-3333-4444-555555555555' }],
+          }),
+      },
+    )
     renderApp('/paths/test')
     await stream(['snapshot', liveSnapshot])
     expect(await screen.findByRole('heading', { name: 'test' })).toBeInTheDocument()
     expect(screen.getByTestId('path-state')).toHaveTextContent('Online')
     expect(screen.getByText('width 1280 · height 720')).toBeInTheDocument()
     const readers = screen.getByRole('table', { name: 'Readers' })
-    expect(within(readers).getByText('HLS session')).toBeInTheDocument()
+    expect(await within(readers).findByText('HLS session')).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/api/mtx/v3/paths/readers/list')?.search).toBe(
+      '?path=test&itemsPerPage=100',
+    )
     expect(screen.getByRole('link', { name: 'RTSP session' })).toHaveAttribute(
       'href',
       `/connections/rtsp?kind=rtspSessions&id=${testPath.source.id}`,
@@ -370,6 +383,7 @@ describe('connections', () => {
     const sessions = await screen.findByRole('table', { name: 'RTSP sessions' })
     expect(within(sessions).getByText('172.29.44.9:40000')).toBeInTheDocument()
     expect(within(sessions).getByText('publish')).toBeInTheDocument()
+    expect(within(sessions).getByText('TCP')).toBeInTheDocument() // transportProtocol
     expect(screen.getByRole('link', { name: 'RTMP off' })).toHaveTextContent('off')
 
     const user = userEvent.setup()

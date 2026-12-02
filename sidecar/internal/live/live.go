@@ -52,12 +52,12 @@ var (
 		"bytesReceived", "bytesSent", "rtcpPacketsReceived", "rtcpPacketsSent", "rtpPacketsJitter", "rtpPacketsLost",
 		"rtpPacketsReceived", "rtpPacketsSent",
 	}
-	rtspSessionDeprecated = append([]string{"rtcpPacketsInError", "rtpPacketsInError"}, packetsDeprecated...)
+	rtspSessionDeprecated = append([]string{"rtcpPacketsInError", "rtpPacketsInError", "transport", "profile"}, packetsDeprecated...)
 )
 
 var sources = []source{
 	{kind: "info", opID: "info"},
-	{kind: "paths", opID: "pathsList", key: "name", strip: []string{"bytesReceived", "bytesSent", "ready", "readyTime", "tracks"}},
+	{kind: "paths", opID: "pathsList", key: "name", strip: []string{"bytesReceived", "bytesSent", "readers", "ready", "readyTime", "tracks"}},
 	{kind: "rtspConns", opID: "rtspConnsList", key: "id", strip: bytesDeprecated},
 	{kind: "rtspSessions", opID: "rtspSessionsList", key: "id", strip: rtspSessionDeprecated, client: true},
 	{kind: "rtspsConns", opID: "rtspsConnsList", key: "id", strip: bytesDeprecated},

@@ -275,6 +275,17 @@ func start(ctx context.Context, cfg *settings.Settings, log *slog.Logger, logHub
 	}
 	prober := probe.New(apiURL, principal, buildinfo.MediaMTXVersion, cfg.PublicHost, log)
 	prober.StackSubnet = cfg.StackSubnet
+	// A config that today's checks refuse (found at startup, after a MediaMTX upgrade) stays an admin warning until fixed.
+	c.writer.OnInvalid = func(message string) {
+		if message == "" {
+			prober.Clear("config_invalid")
+		} else {
+			prober.Warn("config_invalid", message)
+		}
+	}
+	if message := c.writer.Invalid(); message != "" {
+		prober.Warn("config_invalid", message)
+	}
 	sessions := auth.NewSessions(c.store, cfg.Secure(), cfg.SessionIdleTimeout, cfg.SessionMaxAge)
 	// Exposure control: the host helper reads desired.json from portgate/ and writes its status into portgate-status/
 	// (a read-only mount of /var/lib/mtx-portgate). Without the helper there is no status and the UI says so.

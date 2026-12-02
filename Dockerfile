@@ -5,7 +5,7 @@
 # The ARG defaults mirror deploy/tools.env (`./dev lint` fails if they drift), because plain
 # `docker build .` uses them as they are.
 ARG NODE_IMAGE=node:24.21.0-alpine3.24@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1
-ARG MEDIAMTX_IMAGE=bluenviron/mediamtx:1.21.3@sha256:59e43552f3be43695b70c19424dc2a42fcec18075f88d91561a24ac5d70a586c
+ARG MEDIAMTX_IMAGE=bluenviron/mediamtx:1.22.0@sha256:2e254bcac81ba26e1d539ceaa7137b13f24c2373955910b0cf8e510321616ecf
 ARG GO_IMAGE=golang:1.27.4-trixie@sha256:b54b2639de8c1bfe538ec5ffc45f29b1932235ac5f6d63c059853646677112d9
 
 FROM ${MEDIAMTX_IMAGE} AS mediamtx
@@ -25,7 +25,7 @@ RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY sidecar/ ./
 COPY --from=web /src/web/dist/ ./internal/webui/dist/
 ARG VERSION=dev
-ARG MEDIAMTX_VERSION=1.21.3
+ARG MEDIAMTX_VERSION=1.22.0
 ARG TARGETOS TARGETARCH TARGETVARIANT
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     export GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOARM=${TARGETVARIANT#v} \

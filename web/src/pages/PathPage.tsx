@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { ChevronLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { pathReadersQuery } from '@/api/mediamtx'
 import { sessionQuery } from '@/api/sidecar'
 import { streamsQuery } from '@/api/streams'
 import { Player } from '@/components/Player'
@@ -33,6 +34,8 @@ export function PathPage({ name }: { name: string }) {
   const rate = live.rates.get(name)
   const muxer = live.lists.hlsMuxers?.items.get(name)
   const stream = useQuery(streamsQuery).data?.find((s) => s.name === name)
+  const readerCount = p?.readerCount ?? 0
+  const readers = useQuery(pathReadersQuery(name, readerCount))
 
   const back = (
     <Link
@@ -175,12 +178,14 @@ export function PathPage({ name }: { name: string }) {
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2 className="section-title">Readers ({formatCount(p.readers?.length ?? 0)})</h2>
+            <h2 className="section-title">Readers ({formatCount(readerCount)})</h2>
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {(p.readers ?? []).length === 0 ? (
+          {readerCount === 0 ? (
             <p className="text-sm text-muted-foreground">Nobody is reading this path.</p>
+          ) : readers.isError ? (
+            <p className="text-sm text-muted-foreground">The readers could not be loaded.</p>
           ) : (
             <Table aria-label="Readers">
               <TableHeader>
@@ -190,7 +195,7 @@ export function PathPage({ name }: { name: string }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(p.readers ?? []).map((r) => (
+                {(readers.data?.items ?? []).map((r) => (
                   <TableRow key={`${r.type ?? ''}-${r.id ?? ''}`}>
                     <TableCell>{describeType(r.type)}</TableCell>
                     <TableCell className="font-mono text-xs">

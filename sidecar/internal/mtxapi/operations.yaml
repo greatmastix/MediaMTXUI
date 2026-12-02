@@ -50,7 +50,7 @@ operations:
   - id: configPathsList
     method: GET
     path: /v3/config/paths/list
-    query: [page, itemsPerPage]
+    query: [page, itemsPerPage, search]
     area: Paths
     phase: 3
     access: sidecar
@@ -84,7 +84,7 @@ operations:
   - id: configInternalUsersList
     method: GET
     path: /v3/config/internal-users/list
-    query: [page, itemsPerPage]
+    query: [page, itemsPerPage, search]
     access: unused
     note: authMethod is http, so MediaMTX has no internal users; people and stream keys live in the sidecar.
   - id: configInternalUsersGet
@@ -152,13 +152,28 @@ operations:
   - id: pathsList
     method: GET
     path: /v3/paths/list
-    query: [page, itemsPerPage]
+    query: [page, itemsPerPage, search]
     area: Paths
     phase: 2
     access: viewer
   - id: pathsGet
     method: GET
     path: /v3/paths/get/{name}
+    area: Paths
+    phase: 2
+    access: viewer
+  - id: pathsReadersList
+    method: GET
+    path: /v3/paths/readers/list
+    query: [path, page, itemsPerPage]
+    area: Paths
+    phase: 2
+    access: viewer
+    note: A path's readers, paged (from 1.22; the path's own `readers` array is deprecated). Only ids and types, as in pathsGet.
+  - id: pathsReadersGet
+    method: GET
+    path: /v3/paths/readers/get
+    query: [id, path]
     area: Paths
     phase: 2
     access: viewer
@@ -223,6 +238,13 @@ operations:
     area: Connections
     phase: 2
     access: operator
+  - id: rtspConnsKick
+    method: POST
+    path: /v3/rtsp/conns/kick/{id}
+    area: Connections
+    phase: 2
+    access: operator
+    note: Closes the whole connection with its sessions (from 1.22).
 
   - id: rtspsConnsList
     method: GET
@@ -258,6 +280,13 @@ operations:
     area: Connections
     phase: 2
     access: operator
+  - id: rtspsConnsKick
+    method: POST
+    path: /v3/rtsps/conns/kick/{id}
+    area: Connections
+    phase: 2
+    access: operator
+    note: Closes the whole connection with its sessions (from 1.22).
 
   - id: rtmpConnsList
     method: GET

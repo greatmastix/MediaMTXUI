@@ -194,32 +194,31 @@ paths:
 			}
 			_ = resp.Body.Close()
 
+			// MediaMTX 1.21.3 wrote every auth request's body (password, token, query) into its debug log; from 1.21.4
+			// it writes only the body's size. The redaction stays for log files written before the upgrade, which
+			// TestRedact and TestCopyRedacts cover; this checks the pinned binary and that nothing slips through.
 			var raw []byte
 			for deadline := time.Now().Add(5 * time.Second); ; {
 				raw, _ = os.ReadFile(logFile)
-				if bytes.Contains(raw, []byte("S3CR3Tpass")) || time.Now().After(deadline) {
+				if bytes.Contains(raw, []byte("(body of ")) || time.Now().After(deadline) {
 					break
 				}
 				time.Sleep(50 * time.Millisecond)
 			}
-			// If MediaMTX stops logging request bodies, this fails: the redaction may then go (and this test with it).
-			if !bytes.Contains(raw, []byte("S3CR3Tpass")) {
-				t.Fatalf("MediaMTX's debug log does not hold the auth request's password:\n%s", raw)
+			if !bytes.Contains(raw, []byte("(body of ")) {
+				t.Fatalf("MediaMTX's debug log does not show the auth request:\n%s", raw)
+			}
+			if bytes.Contains(raw, []byte("S3CR3Tpass")) {
+				t.Errorf("MediaMTX's debug log holds the auth request's password again: check internal/logs/redact.go")
 			}
 			lines, _, err := Search(context.Background(), logFile, 0, Filter{}, 10000)
 			if err != nil {
 				t.Fatal(err)
 			}
-			redactedSeen := false
 			for _, l := range lines {
 				if strings.Contains(l.Text, "S3CR3T") {
 					t.Errorf("the viewer shows a secret: %s", l.Text)
 				}
-				redactedSeen = redactedSeen || strings.Contains(l.Text, `"password":"<redacted>","token":"<redacted>"`) &&
-					strings.Contains(l.Text, `"query":"<redacted>"`)
-			}
-			if !redactedSeen {
-				t.Errorf("no redacted auth request among %d lines", len(lines))
 			}
 			var out bytes.Buffer
 			if err := Copy(context.Background(), &out, logFile); err != nil {
