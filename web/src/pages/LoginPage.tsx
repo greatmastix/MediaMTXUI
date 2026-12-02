@@ -12,7 +12,7 @@ import {
   loginCode,
   loginPasskey,
   setupQuery,
-  ssoLabel,
+  ssoButtonText,
   ssoBegin,
   type Session,
 } from '@/api/sidecar'
@@ -205,7 +205,7 @@ export function LoginPage({ redirectTo = '/' }: { redirectTo?: string }) {
                     sso.mutate()
                   }}
                 >
-                  <LogIn /> Sign in with {ssoLabel(setup.data?.ssoName)}
+                  <LogIn /> {ssoButtonText(setup.data?.ssoButton)}
                 </Button>
               )}
             </>

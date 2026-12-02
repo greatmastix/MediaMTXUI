@@ -198,9 +198,9 @@ by it, roles and stream ownership stay here, and everyone who does not link thei
    `https://your-domain/sso/callback`. If your provider can limit a client to a group, limit it to the people who
    should use this UI.
 2. On **People**, open **Single sign-on**, enter the provider's **Issuer URL** (for Pocket ID, its address, such as
-   `https://id.example.com`) and the **Client ID**. Optionally give the **Provider name** the buttons show, such as
-   `Pocket ID` for "Sign in with Pocket ID" (left empty, they say "SSO"). Tick **Offer "Sign in with SSO"** and
-   press **Save**. You confirm
+   `https://id.example.com`) and the **Client ID**. Optionally set the sign-in button's **Button text**, such as
+   `Login with example.com` (left empty, it says "Sign in with SSO"). Tick **Offer "Sign in with SSO"** and press
+   **Save**. You confirm
    it's you first, if you have not in the last hour. The sidecar reads the provider's settings before saving, so a
    mistyped issuer is refused there.
 

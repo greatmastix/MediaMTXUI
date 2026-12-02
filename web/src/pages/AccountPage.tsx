@@ -28,7 +28,7 @@ import {
   type Account,
 } from '@/api/account'
 import { ApiError } from '@/api/client'
-import { setupQuery, ssoLabel, ssoLink } from '@/api/sidecar'
+import { setupQuery, ssoLink } from '@/api/sidecar'
 import { fieldClass } from '@/components/config/SettingsForm'
 import { CopyButton } from '@/components/CopyButton'
 import { Button } from '@/components/ui/button'
@@ -91,8 +91,7 @@ function Section({
 /** Single sign-on (shown only once an admin set it up, or while you have a link). */
 function SingleSignOn({ sso }: { sso: NonNullable<Account['sso']> }) {
   const queryClient = useQueryClient()
-  const setup = useQuery(setupQuery).data
-  const on = setup?.sso === true
+  const on = useQuery(setupQuery).data?.sso === true
   const link = useMutation({
     mutationFn: () => ssoLink('/account'),
     onSuccess: ({ url }) => {
@@ -130,7 +129,7 @@ function SingleSignOn({ sso }: { sso: NonNullable<Account['sso']> }) {
               link.mutate()
             }}
           >
-            {sso.linked ? 'Link again' : `Link with ${ssoLabel(setup.ssoName)}`}
+            {sso.linked ? 'Link again' : 'Link with SSO'}
           </Button>
         )}
         {sso.linked && (

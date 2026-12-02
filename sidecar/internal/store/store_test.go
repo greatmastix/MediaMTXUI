@@ -589,9 +589,9 @@ func TestMigrationToSSO(t *testing.T) {
 	}
 }
 
-// A database with SSO set up before the provider name existed (schema 14, the first SSO test build) keeps its
-// settings and links and gets an empty name ("Sign in with SSO"); the name then saves.
-func TestMigrationToSSOName(t *testing.T) {
+// A database with SSO set up before the button text existed (schema 14, the first SSO test build) keeps its
+// settings and links and gets an empty button text ("Sign in with SSO"); a text then saves.
+func TestMigrationToSSOButton(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "db")
 	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
@@ -623,17 +623,17 @@ func TestMigrationToSSOName(t *testing.T) {
 	}
 	defer s.Close()
 	cfg, err := s.SSOConfig(ctx)
-	if err != nil || !cfg.Enabled || cfg.Issuer != "https://id.example.com" || cfg.ClientID != "mtx" || cfg.Name != "" {
+	if err != nil || !cfg.Enabled || cfg.Issuer != "https://id.example.com" || cfg.ClientID != "mtx" || cfg.ButtonText != "" {
 		t.Fatalf("SSO after the migration: %+v %v", cfg, err)
 	}
 	if l, err := s.SSOLinkOf(ctx, 7); err != nil || !l.Active(cfg) {
 		t.Errorf("link: %+v %v", l, err)
 	}
-	cfg.Name = "Pocket ID"
+	cfg.ButtonText = "Login with example.com"
 	if err := s.SetSSOConfig(ctx, cfg); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.SSOConfig(ctx); err != nil || got.Name != "Pocket ID" {
-		t.Errorf("name: %+v %v", got, err)
+	if got, err := s.SSOConfig(ctx); err != nil || got.ButtonText != "Login with example.com" {
+		t.Errorf("button text: %+v %v", got, err)
 	}
 }

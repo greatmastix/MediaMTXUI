@@ -443,7 +443,7 @@ func (s *Server) unlink(w http.ResponseWriter, r *http.Request, u store.User) {
 type SSOSettings struct {
 	Issuer      string `json:"issuer"`
 	ClientID    string `json:"clientId"`
-	Name        string `json:"name"` // the provider's name on the sign-in button; empty means "SSO"
+	ButtonText  string `json:"buttonText"` // the sign-in button's text; empty means "Sign in with SSO"
 	Enabled     bool   `json:"enabled"`
 	RedirectURL string `json:"redirectUrl"` // to register at the provider
 	Linked      int    `json:"linked"`      // people whose link counts under these settings
@@ -459,7 +459,7 @@ func (s *Server) ssoSettings(ctx context.Context) (SSOSettings, error) {
 	if err != nil {
 		return SSOSettings{}, err
 	}
-	out := SSOSettings{Issuer: cfg.Issuer, ClientID: cfg.ClientID, Name: cfg.Name, Enabled: cfg.Enabled}
+	out := SSOSettings{Issuer: cfg.Issuer, ClientID: cfg.ClientID, ButtonText: cfg.ButtonText, Enabled: cfg.Enabled}
 	if s.d.SSO != nil {
 		out.RedirectURL = s.d.SSO.RedirectURL()
 	}
@@ -484,13 +484,13 @@ func (s *Server) ssoSettingsGet(w http.ResponseWriter, r *http.Request) {
 
 var reClientID = regexp.MustCompile(`^[\x21-\x7e]{1,256}$`)
 
-// validSSOName accepts the provider's name for the sign-in button: empty, or up to 40 printable characters (spaces
-// already collapsed). It is shown as text, never as markup.
-func validSSOName(name string) bool {
-	if utf8.RuneCountInString(name) > 40 || !utf8.ValidString(name) {
+// validSSOButton accepts the sign-in button's text: empty, or up to 60 printable characters (spaces already
+// collapsed). It is shown as text, never as markup.
+func validSSOButton(text string) bool {
+	if utf8.RuneCountInString(text) > 60 || !utf8.ValidString(text) {
 		return false
 	}
-	for _, r := range name {
+	for _, r := range text {
 		if !unicode.IsPrint(r) {
 			return false
 		}
@@ -508,27 +508,27 @@ func (s *Server) ssoSettingsPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Issuer   string `json:"issuer"`
-		ClientID string `json:"clientId"`
-		Name     string `json:"name"`
-		Enabled  bool   `json:"enabled"`
+		Issuer     string `json:"issuer"`
+		ClientID   string `json:"clientId"`
+		ButtonText string `json:"buttonText"`
+		Enabled    bool   `json:"enabled"`
 	}
 	if !decodeJSON(w, r, &body) {
 		return
 	}
 	body.Issuer, body.ClientID = strings.TrimSpace(body.Issuer), strings.TrimSpace(body.ClientID)
-	body.Name = strings.Join(strings.Fields(body.Name), " ")
+	body.ButtonText = strings.Join(strings.Fields(body.ButtonText), " ")
 	before, err := s.ssoConfig(ctx)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "Cannot read the SSO settings.")
 		return
 	}
 	audit.Set(ctx, "sso.settings", body.Issuer, map[string]any{
-		"from": map[string]any{"issuer": before.Issuer, "clientId": before.ClientID, "name": before.Name, "enabled": before.Enabled},
-		"to":   map[string]any{"issuer": body.Issuer, "clientId": body.ClientID, "name": body.Name, "enabled": body.Enabled},
+		"from": map[string]any{"issuer": before.Issuer, "clientId": before.ClientID, "buttonText": before.ButtonText, "enabled": before.Enabled},
+		"to":   map[string]any{"issuer": body.Issuer, "clientId": body.ClientID, "buttonText": body.ButtonText, "enabled": body.Enabled},
 	})
-	if !validSSOName(body.Name) {
-		writeError(w, http.StatusBadRequest, "invalid", "The provider's name is at most 40 characters, letters and punctuation only.")
+	if !validSSOButton(body.ButtonText) {
+		writeError(w, http.StatusBadRequest, "invalid", "The button text is at most 60 characters, letters and punctuation only.")
 		return
 	}
 	if body.Issuer != "" || body.Enabled {
@@ -549,7 +549,7 @@ func (s *Server) ssoSettingsPut(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	cfg := store.SSOConfig{Issuer: body.Issuer, ClientID: body.ClientID, Name: body.Name, Enabled: body.Enabled}
+	cfg := store.SSOConfig{Issuer: body.Issuer, ClientID: body.ClientID, ButtonText: body.ButtonText, Enabled: body.Enabled}
 	if err := s.d.Store.SetSSOConfig(ctx, cfg); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "Cannot save the SSO settings.")
 		return

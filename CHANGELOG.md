@@ -16,7 +16,7 @@ any add-on file you use, such as `compose.lan.yaml`), then `docker compose pull 
   `MTXUI_UPDATE_CHECK=off`. See [Upgrading](docs/upgrading.md#knowing-when-there-is-a-new-version).
 - **Sign in with SSO (optional, off by default).** If you run an OpenID Connect identity provider (Pocket ID,
   Authentik, Keycloak, Dex…), an admin sets it up under **People → Single sign-on** (issuer URL and client ID of a
-  public client; no secret; optionally the provider's name for the button, as in "Sign in with Pocket ID").
+  public client; no secret; optionally the sign-in button's text, such as "Login with example.com").
   People link their own account on their **Account** page; from then on SSO is the only way they sign in and
   confirm admin-level changes, and their other sessions end. Nobody is created by SSO and roles stay in
   MediaMTX UI. Admins unlink people; if the provider fails, `docker compose exec sidecar /mtxui sso disable`

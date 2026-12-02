@@ -366,11 +366,11 @@ func SSO(ctx context.Context, c Core, args []string, io IO) int {
 		if cfg.Issuer == "" {
 			fmt.Fprintln(io.Out, "Sign-in with SSO is not set up.")
 		} else {
-			name := ""
-			if cfg.Name != "" {
-				name = ", shown as " + strconv.Quote(cfg.Name)
+			button := ""
+			if cfg.ButtonText != "" {
+				button = ", button " + strconv.Quote(cfg.ButtonText)
 			}
-			fmt.Fprintf(io.Out, "Sign-in with SSO is %s (issuer %s, client %s%s).\n", state, cfg.Issuer, cfg.ClientID, name)
+			fmt.Fprintf(io.Out, "Sign-in with SSO is %s (issuer %s, client %s%s).\n", state, cfg.Issuer, cfg.ClientID, button)
 		}
 		tw := tabwriter.NewWriter(io.Out, 0, 4, 2, ' ', 0)
 		if len(links) > 0 {

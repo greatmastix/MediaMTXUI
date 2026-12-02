@@ -18,14 +18,14 @@ const setupStatusSchema = z.object({
   passkeys: z.boolean().optional(),
   /** Sign-in with SSO is on (absent while it is not set up or off). */
   sso: z.boolean().optional(),
-  /** The provider's name for the SSO buttons ("Sign in with Pocket ID"); absent means "SSO". */
-  ssoName: z.string().optional(),
+  /** The SSO sign-in button's text, when an admin set one ("Login with example.com"). */
+  ssoButton: z.string().optional(),
 })
 
-/** What the SSO buttons call the identity provider: the name the admin set, or "SSO". */
-export function ssoLabel(name: string | undefined) {
-  const n = name?.trim() ?? ''
-  return n === '' ? 'SSO' : n
+/** The SSO sign-in button's text: what the admin set, or "Sign in with SSO". */
+export function ssoButtonText(text: string | undefined) {
+  const t = text?.trim() ?? ''
+  return t === '' ? 'Sign in with SSO' : t
 }
 
 export const sessionSchema = z.object({

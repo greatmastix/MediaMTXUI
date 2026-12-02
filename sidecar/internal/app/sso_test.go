@@ -103,8 +103,8 @@ func TestSSOSettings(t *testing.T) {
 		{"issuer": p.Issuer, "clientId": "", "enabled": true},
 		{"issuer": p.Issuer, "clientId": "two words", "enabled": true},
 		{"issuer": "http://nothing-listens.test:1", "clientId": "mtxui", "enabled": true}, // discovery fails
-		{"issuer": p.Issuer, "clientId": "mtxui", "name": strings.Repeat("n", 41), "enabled": true},
-		{"issuer": p.Issuer, "clientId": "mtxui", "name": "Pocket\u0000ID", "enabled": true},
+		{"issuer": p.Issuer, "clientId": "mtxui", "buttonText": strings.Repeat("n", 61), "enabled": true},
+		{"issuer": p.Issuer, "clientId": "mtxui", "buttonText": "Login\u0000with", "enabled": true},
 	} {
 		if rec := h.do("PUT", "/api/v1/sso", body); rec.Code != http.StatusBadRequest {
 			t.Errorf("%v: %d %s", body, rec.Code, rec.Body)
@@ -127,22 +127,22 @@ func TestSSOSettings(t *testing.T) {
 	if m := decode(h.do("GET", "/api/v1/setup", nil)); m["sso"] != true {
 		t.Errorf("setup status %v", m)
 	}
-	// The provider's name: on the button (through the setup status) and in the audit entry; spaces are tidied.
-	rec := h.do("PUT", "/api/v1/sso", map[string]any{"issuer": p.Issuer, "clientId": "mtxui", "name": "  Pocket   ID ", "enabled": true})
-	if rec.Code != http.StatusOK || decode(rec)["name"] != "Pocket ID" {
-		t.Errorf("saving the name: %d %s", rec.Code, rec.Body)
+	// The button text: on the sign-in page (through the setup status) and in the audit entry; spaces are tidied.
+	rec := h.do("PUT", "/api/v1/sso", map[string]any{"issuer": p.Issuer, "clientId": "mtxui", "buttonText": "  Login with   example.com ", "enabled": true})
+	if rec.Code != http.StatusOK || decode(rec)["buttonText"] != "Login with example.com" {
+		t.Errorf("saving the button text: %d %s", rec.Code, rec.Body)
 	}
-	if _, _, details := lastAudit(t, h); details["to"].(map[string]any)["name"] != "Pocket ID" {
+	if _, _, details := lastAudit(t, h); details["to"].(map[string]any)["buttonText"] != "Login with example.com" {
 		t.Errorf("audit %v", details)
 	}
-	if m := decode(h.do("GET", "/api/v1/setup", nil)); m["sso"] != true || m["ssoName"] != "Pocket ID" {
-		t.Errorf("setup status with a name %v", m)
+	if m := decode(h.do("GET", "/api/v1/setup", nil)); m["sso"] != true || m["ssoButton"] != "Login with example.com" {
+		t.Errorf("setup status with a button text %v", m)
 	}
 	// Saved off, the settings stay and need no reachable provider.
 	if rec := h.do("PUT", "/api/v1/sso", map[string]any{"issuer": "http://nothing-listens.test:1", "clientId": "mtxui", "enabled": false}); rec.Code != http.StatusOK {
 		t.Errorf("saving off: %d %s", rec.Code, rec.Body)
 	}
-	if m := decode(h.do("GET", "/api/v1/setup", nil)); m["sso"] != nil || m["ssoName"] != nil {
+	if m := decode(h.do("GET", "/api/v1/setup", nil)); m["sso"] != nil || m["ssoButton"] != nil {
 		t.Errorf("setup status while off %v", m)
 	}
 

@@ -13,10 +13,10 @@ import (
 type SSOConfig struct {
 	Issuer   string
 	ClientID string
-	// Name is the provider's name for the sign-in button; empty means "SSO".
-	Name      string
-	Enabled   bool
-	UpdatedAt time.Time
+	// ButtonText is the sign-in button's whole text; empty means "Sign in with SSO".
+	ButtonText string
+	Enabled    bool
+	UpdatedAt  time.Time
 }
 
 // SSOLink ties an account to a subject at the provider.
@@ -42,8 +42,8 @@ var ErrSSOSubjectTaken = errors.New("this SSO account is linked to another perso
 func (s *Store) SSOConfig(ctx context.Context) (SSOConfig, error) {
 	var c SSOConfig
 	var updated int64
-	err := s.db.QueryRowContext(ctx, `SELECT issuer, client_id, name, enabled, updated_at FROM sso_config WHERE id = 1`).
-		Scan(&c.Issuer, &c.ClientID, &c.Name, &c.Enabled, &updated)
+	err := s.db.QueryRowContext(ctx, `SELECT issuer, client_id, button_text, enabled, updated_at FROM sso_config WHERE id = 1`).
+		Scan(&c.Issuer, &c.ClientID, &c.ButtonText, &c.Enabled, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return SSOConfig{}, nil
 	}
@@ -56,9 +56,9 @@ func (s *Store) SSOConfig(ctx context.Context) (SSOConfig, error) {
 
 // SetSSOConfig saves the provider's settings.
 func (s *Store) SetSSOConfig(ctx context.Context, c SSOConfig) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO sso_config (id, issuer, client_id, name, enabled, updated_at) VALUES (1, ?, ?, ?, ?, ?)
-		ON CONFLICT (id) DO UPDATE SET issuer = excluded.issuer, client_id = excluded.client_id, name = excluded.name,
-		enabled = excluded.enabled, updated_at = excluded.updated_at`, c.Issuer, c.ClientID, c.Name, c.Enabled, ms(s.now()))
+	_, err := s.db.ExecContext(ctx, `INSERT INTO sso_config (id, issuer, client_id, button_text, enabled, updated_at) VALUES (1, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET issuer = excluded.issuer, client_id = excluded.client_id, button_text = excluded.button_text,
+		enabled = excluded.enabled, updated_at = excluded.updated_at`, c.Issuer, c.ClientID, c.ButtonText, c.Enabled, ms(s.now()))
 	return err
 }
 

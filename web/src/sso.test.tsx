@@ -37,16 +37,17 @@ describe('single sign-on', () => {
     expect(screen.queryByRole('button', { name: /SSO/ })).not.toBeInTheDocument()
   })
 
-  it('names the provider on the button when the admin set a name', async () => {
+  it('shows the button text the admin set', async () => {
     fakeSidecar(
       {},
       {
-        'GET /api/v1/setup': () => json(200, { required: false, sso: true, ssoName: 'Pocket ID' }),
+        'GET /api/v1/setup': () =>
+          json(200, { required: false, sso: true, ssoButton: 'Login with example.com' }),
       },
     )
     renderApp('/')
     expect(
-      await screen.findByRole('button', { name: 'Sign in with Pocket ID' }),
+      await screen.findByRole('button', { name: 'Login with example.com' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sign in with SSO' })).not.toBeInTheDocument()
   })

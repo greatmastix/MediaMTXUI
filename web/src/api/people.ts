@@ -69,7 +69,7 @@ export const unlinkSSO = (id: number) =>
 export const ssoSettingsSchema = z.object({
   issuer: z.string(),
   clientId: z.string(),
-  name: z.string(),
+  buttonText: z.string(),
   enabled: z.boolean(),
   redirectUrl: z.string(),
   linked: z.number(),
@@ -85,7 +85,7 @@ export const ssoSettingsQuery = queryOptions({
 export const saveSSOSettings = (body: {
   issuer: string
   clientId: string
-  name: string
+  buttonText: string
   enabled: boolean
 }) => request('PUT', '/api/v1/sso', ssoSettingsSchema, body)
 
