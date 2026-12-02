@@ -588,3 +588,52 @@ func TestMigrationToSSO(t *testing.T) {
 		t.Errorf("link after the user went: %v", err)
 	}
 }
+
+// A database with SSO set up before the provider name existed (schema 14, the first SSO test build) keeps its
+// settings and links and gets an empty name ("Sign in with SSO"); the name then saves.
+func TestMigrationToSSOName(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "db")
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, _ := fs.Sub(migrations, "migrations")
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, sub, goose.WithGoMigrations(goMigrations()...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 14); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, username, password_hash, role, created_at, updated_at) VALUES (7, 'old', 'h', 'admin', 1, 2)`,
+		`INSERT INTO sso_config (id, issuer, client_id, enabled, updated_at) VALUES (1, 'https://id.example.com', 'mtx', 1, 5)`,
+		`INSERT INTO sso_links (user_id, issuer, client_id, subject, linked_at) VALUES (7, 'https://id.example.com', 'mtx', 'sub-7', 6)`,
+	} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = db.Close()
+
+	s, err := Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	cfg, err := s.SSOConfig(ctx)
+	if err != nil || !cfg.Enabled || cfg.Issuer != "https://id.example.com" || cfg.ClientID != "mtx" || cfg.Name != "" {
+		t.Fatalf("SSO after the migration: %+v %v", cfg, err)
+	}
+	if l, err := s.SSOLinkOf(ctx, 7); err != nil || !l.Active(cfg) {
+		t.Errorf("link: %+v %v", l, err)
+	}
+	cfg.Name = "Pocket ID"
+	if err := s.SetSSOConfig(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.SSOConfig(ctx); err != nil || got.Name != "Pocket ID" {
+		t.Errorf("name: %+v %v", got, err)
+	}
+}

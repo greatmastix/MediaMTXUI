@@ -21,6 +21,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -365,7 +366,11 @@ func SSO(ctx context.Context, c Core, args []string, io IO) int {
 		if cfg.Issuer == "" {
 			fmt.Fprintln(io.Out, "Sign-in with SSO is not set up.")
 		} else {
-			fmt.Fprintf(io.Out, "Sign-in with SSO is %s (issuer %s, client %s).\n", state, cfg.Issuer, cfg.ClientID)
+			name := ""
+			if cfg.Name != "" {
+				name = ", shown as " + strconv.Quote(cfg.Name)
+			}
+			fmt.Fprintf(io.Out, "Sign-in with SSO is %s (issuer %s, client %s%s).\n", state, cfg.Issuer, cfg.ClientID, name)
 		}
 		tw := tabwriter.NewWriter(io.Out, 0, 4, 2, ' ', 0)
 		if len(links) > 0 {

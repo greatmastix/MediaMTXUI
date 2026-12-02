@@ -114,11 +114,14 @@ func (s *Server) setupStatus(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", "Cannot read the setup state.")
 		return
 	}
-	// Passkeys: whether the sign-in page offers "Sign in with a passkey"; sso likewise "Sign in with SSO" (only
-	// when it is on: otherwise the answer is as before).
-	out := map[string]bool{"required": required, "passkeys": s.d.Settings.Passkeys}
+	// Passkeys: whether the sign-in page offers "Sign in with a passkey"; sso likewise "Sign in with SSO", and
+	// ssoName the provider's name for that button (only when it is on: otherwise the answer is as before).
+	out := map[string]any{"required": required, "passkeys": s.d.Settings.Passkeys}
 	if s.ssoOn(r.Context()) {
 		out["sso"] = true
+		if cfg, err := s.ssoConfig(r.Context()); err == nil && cfg.Name != "" {
+			out["ssoName"] = cfg.Name
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }
