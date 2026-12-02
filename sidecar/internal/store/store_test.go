@@ -522,3 +522,69 @@ func TestNewerDatabaseIsRefused(t *testing.T) {
 		t.Fatalf("a newer database: %v", err)
 	}
 }
+
+// A database from v1.4.0 (schema version 13, with people, sessions and passkeys) gains SSO (14) with nothing set up:
+// SSO is off, nobody is linked, every session and credential stays.
+func TestMigrationToSSO(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "db")
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, _ := fs.Sub(migrations, "migrations")
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, sub, goose.WithGoMigrations(goMigrations()...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 13); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, username, password_hash, role, created_at, updated_at) VALUES (7, 'old', 'h', 'admin', 1, 2)`,
+		`INSERT INTO sessions (id_hash, user_id, csrf_token, auth_method, created_at, last_seen_at, expires_at, ip, user_agent, verified_at)
+		 VALUES ('s1', 7, 'c', 'password', 1, 1, 9999999999999, '203.0.113.1', 'ua', 1)`,
+		`INSERT INTO passkeys (user_id, credential_id, credential, name, created_at) VALUES (7, x'01', '{}', 'Laptop', 1)`,
+	} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = db.Close()
+
+	s, err := Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	cfg, err := s.SSOConfig(ctx)
+	if err != nil || cfg.Enabled || cfg.Issuer != "" {
+		t.Errorf("SSO after the migration: %+v %v", cfg, err)
+	}
+	if links, err := s.SSOLinks(ctx); err != nil || len(links) != 0 {
+		t.Errorf("links: %v %v", links, err)
+	}
+	if _, err := s.SessionByHash(ctx, "s1"); err != nil {
+		t.Errorf("session: %v", err)
+	}
+	if keys, err := s.Passkeys(ctx, 7); err != nil || len(keys) != 1 {
+		t.Errorf("passkeys: %v %v", keys, err)
+	}
+	// And it works: link, switch on, the password session of the linked person ends; the link goes with the person.
+	cfg = SSOConfig{Issuer: "https://id.example.com", ClientID: "mtx", Enabled: true}
+	if err := s.SetSSOConfig(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.LinkSSO(ctx, SSOLink{UserID: 7, Issuer: cfg.Issuer, ClientID: cfg.ClientID, Subject: "sub-7"}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.DeleteNonSSOSessions(ctx, cfg, 0); err != nil || n != 1 {
+		t.Errorf("ended %d %v", n, err)
+	}
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM users WHERE id = 7`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SSOLinkBySubject(ctx, cfg.Issuer, "sub-7"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("link after the user went: %v", err)
+	}
+}
