@@ -48,6 +48,8 @@ export type RestorePreview = z.infer<typeof previewSchema>
 
 export const backupsSchema = z.object({
   configured: z.boolean(),
+  /** Backups are still encrypted to a key from before post-quantum keys, until the passphrase is entered. */
+  keyUpgrade: z.boolean(),
   schedule: scheduleSchema,
   last: z
     .object({
@@ -73,6 +75,9 @@ export const createBackup = () => request('POST', '/api/v1/backups', backupInfoS
 
 export const setBackupPassphrase = (passphrase: string) =>
   requestNoContent('PUT', '/api/v1/backups/passphrase', { passphrase })
+
+export const upgradeBackupKey = (passphrase: string) =>
+  requestNoContent('POST', '/api/v1/backups/key-upgrade', { passphrase })
 
 export const setBackupSchedule = (s: Schedule) =>
   request('PUT', '/api/v1/backups/schedule', scheduleSchema, s)

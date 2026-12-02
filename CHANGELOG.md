@@ -38,6 +38,10 @@ any add-on file you use, such as `compose.lan.yaml`), then `docker compose pull 
   WebSocket could be made to buffer unbounded memory, and half-open connections were never closed; HLS and WebRTC
   could redirect to another site; the Control API now hides more secrets (SRT passphrases, bearer tokens,
   credentials inside URLs).
+- **Post-quantum encryption for backups** (age 1.4.0, ML-KEM-768 with X25519). New installs get a post-quantum
+  backup key. An existing install keeps backing up with its older X25519 key until an admin enters the backup
+  passphrase once under **Backups → Post-quantum encryption**; older backups keep opening with their passphrase. See
+  [Backups](docs/backups.md#post-quantum-encryption).
 
 ## [1.4.0] - 2026-10-25
 

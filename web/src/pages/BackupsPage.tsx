@@ -12,6 +12,7 @@ import {
   restoreBackup,
   setBackupPassphrase,
   setBackupSchedule,
+  upgradeBackupKey,
   uploadBackup,
   type BackupInfo,
   type Backups,
@@ -85,6 +86,7 @@ export function BackupsPage() {
       ) : (
         <>
           <Passphrase configured={backups.data.configured} />
+          {backups.data.keyUpgrade && <KeyUpgrade />}
           {backups.data.configured && <ScheduleForm data={backups.data} />}
           {backups.data.staged ? (
             <Preview
@@ -212,6 +214,62 @@ function Passphrase({ configured }: { configured: boolean }) {
       {set.error && (
         <p role="alert" className="text-sm text-destructive">
           {errorText(set.error, 'The passphrase was not set.')}
+        </p>
+      )}
+    </Section>
+  )
+}
+
+/**
+ * A server set up before post-quantum keys encrypts its backups to its old key until the passphrase is entered once:
+ * only the passphrase can make the new key.
+ */
+function KeyUpgrade() {
+  const queryClient = useQueryClient()
+  const [pass, setPass] = useState('')
+  const upgrade = useMutation({
+    mutationFn: () => upgradeBackupKey(pass),
+    onSuccess: async () => {
+      setPass('')
+      await queryClient.invalidateQueries({ queryKey: backupsQuery.queryKey })
+    },
+  })
+  return (
+    <Section title="Post-quantum encryption" testId="backup-key-upgrade">
+      <p className="text-sm text-muted-foreground">
+        Backups are still encrypted with a key made before this server had post-quantum encryption,
+        which a future quantum computer could break. Enter the backup passphrase once to make new
+        backups with a post-quantum key. The passphrase stays the same, and older backups keep
+        opening with it.
+      </p>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          upgrade.mutate()
+        }}
+      >
+        <label className="space-y-1 text-sm">
+          <span className="font-medium">Backup passphrase</span>
+          <input
+            type="password"
+            autoComplete="off"
+            className={fieldClass}
+            value={pass}
+            onChange={(e) => {
+              setPass(e.target.value)
+            }}
+          />
+        </label>
+        <Button type="submit" disabled={!pass || upgrade.isPending}>
+          <KeyRound /> {upgrade.isPending ? 'Upgrading…' : 'Upgrade the key'}
+        </Button>
+      </form>
+      {upgrade.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {upgrade.error instanceof ApiError && upgrade.error.kind === 'passphrase'
+            ? 'That is not the backup passphrase.'
+            : errorText(upgrade.error, 'The key was not upgraded.')}
         </p>
       )}
     </Section>

@@ -129,6 +129,7 @@ func (s *Server) Public() http.Handler {
 		s.handle(api, http.MethodGet, "/v1/backups", Admin, s.backupsList)
 		s.handle(api, http.MethodPost, "/v1/backups", Admin, s.backupCreate)
 		s.handleStepUp(api, http.MethodPut, "/v1/backups/passphrase", Admin, s.backupPassphrase)
+		s.handle(api, http.MethodPost, "/v1/backups/key-upgrade", Admin, s.backupKeyUpgrade)
 		s.handleStepUp(api, http.MethodPut, "/v1/backups/schedule", Admin, s.backupSchedule)
 		s.handle(api, http.MethodPost, "/v1/backups/upload", Admin, s.backupUpload)
 		s.handle(api, http.MethodDelete, "/v1/backups/restore", Admin, s.backupCancel)

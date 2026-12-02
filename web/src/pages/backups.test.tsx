@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -8,7 +8,7 @@ import type { Backups } from '@/api/backups'
 import { setCsrfToken } from '@/api/client'
 import { createAppRouter } from '@/router'
 import { installFakeEventSource } from '@/test/fakeEventSource'
-import { adminSession, fakeSidecar, json } from '@/test/fakeSidecar'
+import { adminSession, error, fakeSidecar, json } from '@/test/fakeSidecar'
 
 function renderApp(path: string) {
   setCsrfToken(adminSession.csrfToken)
@@ -24,6 +24,7 @@ function renderApp(path: string) {
 
 const backups: Backups = {
   configured: true,
+  keyUpgrade: false,
   schedule: { enabled: true, time: '03:30', keep: 7 },
   last: null,
   backups: [],
@@ -32,6 +33,37 @@ const backups: Backups = {
 }
 
 describe('backups', () => {
+  it('upgrades a key from before post-quantum keys with the passphrase', async () => {
+    let upgraded = false
+    const { calls } = fakeSidecar(
+      { session: adminSession },
+      {
+        'GET /api/v1/backups': () => json(200, { ...backups, keyUpgrade: !upgraded }),
+        'POST /api/v1/backups/key-upgrade': (body) => {
+          if (body.passphrase !== 'the backup passphrase')
+            return error(401, 'passphrase', 'That is not the backup passphrase.')
+          upgraded = true
+          return new Response(null, { status: 204 })
+        },
+      },
+    )
+    renderApp('/backups')
+    const user = userEvent.setup()
+    const section = await screen.findByTestId('backup-key-upgrade')
+    expect(section).toHaveTextContent('Backups are still encrypted with a key made before')
+    const field = screen.getByLabelText('Backup passphrase')
+    await user.type(field, 'a wrong one')
+    await user.click(screen.getByRole('button', { name: 'Upgrade the key' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('That is not the backup passphrase.')
+    await user.clear(field)
+    await user.type(field, 'the backup passphrase')
+    await user.click(screen.getByRole('button', { name: 'Upgrade the key' }))
+    await waitFor(() => {
+      expect(screen.queryByTestId('backup-key-upgrade')).toBeNull()
+    })
+    expect(calls.filter((c) => c.path === '/api/v1/backups/key-upgrade')).toHaveLength(2)
+  })
+
   it('says why a file larger than the server takes is not uploaded', async () => {
     const { calls } = fakeSidecar(
       { session: adminSession },

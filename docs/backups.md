@@ -29,6 +29,20 @@ Backups are encrypted, and only the passphrase opens them. Until a passphrase is
 You can change it later with **Change passphrase**. Backups made from then on open with the new passphrase; older
 backups keep the passphrase they were made with.
 
+### Post-quantum encryption
+
+Backups are encrypted with a post-quantum key (age's ML-KEM-768 with X25519), so that a backup copied today cannot
+be opened by a quantum computer in the future, as long as the passphrase is strong.
+
+Servers set up with 1.4 or earlier have an older key (X25519 alone), and only the passphrase can make the new one.
+Such a server goes on making backups with its old key, and the **Backups** page shows a **Post-quantum encryption**
+section until you type **Backup passphrase** there and press **Upgrade the key**. The passphrase stays the same:
+backups made before and after open with it. Restoring a backup made with an old key brings the old key back, and
+the section with it.
+
+Backups made with the old key stay as they are. Once the key is upgraded, you may want to delete old copies you
+keep elsewhere after a few new backups have been made.
+
 ## Nightly and manual backups
 
 Once a passphrase is set, the **Schedule** section appears:
