@@ -165,7 +165,9 @@ viewer changing settings). An admin can change everything by design; the host an
   is recorded behind a proxy.
   *Evidence:* `TestAuditIsAppendOnly` (internal/store), `TestAuditRecordsRealClients`, `TestAuditAnonymous`; the
   tests of mutating endpoints check their audit entries.
-- [x] **Backups** are encrypted (age, X25519, the key wrapped with scrypt under your passphrase); a damaged or
+- [x] **Backups** are encrypted (age's post-quantum ML-KEM-768 + X25519 key, wrapped with scrypt under your
+  passphrase; installs from 1.4 or earlier keep their X25519 key until the passphrase upgrades it, see
+  [Backups](backups.md#post-quantum-encryption)); a damaged or
   hostile backup file is refused before anything is restored, and its `mediamtx.yml` passes the same checks as a
   config edit. A restore keeps the replaced server's audit log after the backup's; uploaded backup files are kept for
   a day (the newest three).

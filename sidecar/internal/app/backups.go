@@ -88,7 +88,10 @@ type BackupInfo struct {
 
 // BackupsView is the backups page.
 type BackupsView struct {
-	Configured     bool            `json:"configured"` // a passphrase is set
+	Configured bool `json:"configured"` // a passphrase is set
+	// KeyUpgrade: backups are still encrypted to an X25519 key from before post-quantum keys (made up to 1.4, or
+	// brought back by restoring such a backup) until an admin enters the passphrase (backupKeyUpgrade).
+	KeyUpgrade     bool            `json:"keyUpgrade"`
 	Schedule       BackupSchedule  `json:"schedule"`
 	Last           *BackupLast     `json:"last"`
 	Backups        []BackupInfo    `json:"backups"`
@@ -404,9 +407,10 @@ func (s *Server) backupsList(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", "The backups directory cannot be read. Is backups/ mounted and writable?")
 		return
 	}
-	_, configured, _ := s.d.Store.Meta(ctx, metaBackupRecipient)
+	recipient, configured, _ := s.d.Store.Meta(ctx, metaBackupRecipient)
 	v := BackupsView{
-		Configured: configured, Schedule: s.schedule(ctx), Last: s.lastBackup(ctx), Backups: list,
+		Configured: configured, KeyUpgrade: configured && !backup.PostQuantum(recipient),
+		Schedule: s.schedule(ctx), Last: s.lastBackup(ctx), Backups: list,
 		MaxUploadBytes: s.d.Settings.BackupMaxUploadBytes,
 	}
 	s.bk.mu.Lock()
@@ -469,6 +473,61 @@ func (s *Server) backupPassphrase(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audit.Set(r.Context(), "backup.passphrase", "", nil)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// backupKeyUpgrade moves backups from an X25519 key to a post-quantum one: a new key wrapped with the same
+// passphrase, which must open the current key. Only the passphrase can make the new key, so an install from before
+// post-quantum keys goes on encrypting to its old key until an admin enters it here. The old key is not kept: every
+// backup carries the key it was made with, so older backups open with the passphrase as before.
+func (s *Server) backupKeyUpgrade(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	if ok, wait := s.setupRate.Allow("backup " + clientip.RateKey(clientip.From(ctx).IP)); !ok {
+		writeError(w, http.StatusTooManyRequests, "rate_limited", fmt.Sprintf("Too many attempts. Try again in %d seconds.", retryAfter(w, wait)))
+		return
+	}
+	var body struct {
+		Passphrase string `json:"passphrase"`
+	}
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	s.bk.mu.Lock() // no backup reads the key while it changes, nor does the passphrase change meanwhile
+	defer s.bk.mu.Unlock()
+	recipient, ok, err := s.d.Store.Meta(ctx, metaBackupRecipient)
+	wrapped, ok2, err2 := s.d.Store.Meta(ctx, metaBackupKey)
+	if err = errors.Join(err, err2); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", "The backup key could not be read.")
+		return
+	}
+	if !ok || !ok2 {
+		writeError(w, http.StatusConflict, "no_passphrase", "Set a backup passphrase first.")
+		return
+	}
+	if err := backup.CheckPassphrase([]byte(wrapped), body.Passphrase); err != nil {
+		audit.Set(ctx, "backup.key-upgrade", "", map[string]any{"error": err.Error()})
+		if errors.Is(err, backup.ErrPassphrase) {
+			writeError(w, http.StatusUnauthorized, "passphrase", "That is not the backup passphrase.")
+			return
+		}
+		s.d.Log.Error("the backup key", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal", "The backup key is damaged: set the passphrase again.")
+		return
+	}
+	if backup.PostQuantum(recipient) {
+		w.WriteHeader(http.StatusNoContent) // already
+		return
+	}
+	recipient, newWrapped, err := backup.NewKey(body.Passphrase)
+	if err == nil {
+		err = s.d.Store.SetMetas(ctx, map[string]string{metaBackupKey: string(newWrapped), metaBackupRecipient: recipient})
+	}
+	if err != nil {
+		s.d.Log.Error("upgrading the backup key", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal", "The backup key could not be upgraded.")
+		return
+	}
+	audit.Set(ctx, "backup.key-upgrade", "", map[string]any{"key": "post-quantum"})
 	w.WriteHeader(http.StatusNoContent)
 }
 

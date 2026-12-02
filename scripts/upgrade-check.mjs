@@ -3,6 +3,7 @@
 const [base, publicURL, phase] = process.argv.slice(2)
 const origin = new URL(publicURL).origin
 const password = 'upgrade-test-password-1'
+const backupPass = 'upgrade-test backup passphrase'
 let cookie = ''
 let csrf = ''
 
@@ -49,6 +50,10 @@ if (phase === 'before') {
   must(st.status === 201, `a stream is created (${st.status})`)
   const inv = await call('POST', '/api/v1/users', { username: 'upgrade-viewer', role: 'viewer' })
   must(inv.status === 201, `a person is invited (${inv.status})`)
+  const pass = await call('PUT', '/api/v1/backups/passphrase', { passphrase: backupPass })
+  must(pass.status === 204, `a backup passphrase is set (${pass.status})`)
+  const made = await call('POST', '/api/v1/backups')
+  must(made.status === 201, `a backup is made (${made.status})`)
 } else {
   const streams = await call('GET', '/api/v1/streams')
   must(streams.status === 200 && streams.data.some((s) => s.name === 'upgrade/test' && s.title === 'Made before the upgrade'), 'the stream is still there')
@@ -64,4 +69,24 @@ if (phase === 'before') {
   must(audit.status === 200 && audit.data.length >= 1, 'the audit log is kept')
   const more = await call('POST', '/api/v1/streams', { name: 'upgrade/after', title: 'Made after' })
   must(more.status === 201, `the upgraded server takes changes (${more.status})`)
+  // Backups: the old release's key (X25519 up to 1.4) keeps working until the passphrase upgrades it, and the
+  // backup the old release made still opens.
+  let view = await call('GET', '/api/v1/backups')
+  const before = view.data.backups?.find((b) => b.kind === 'manual')
+  must(view.status === 200 && view.data.configured && before, 'the backup passphrase and the old backup are kept')
+  const legacy = view.data.keyUpgrade
+  console.log(`    the backup key ${legacy ? 'asks for an upgrade' : 'is post-quantum already'}`)
+  const check = await call('POST', `/api/v1/backups/${before.name}/check`, { passphrase: backupPass })
+  must(check.status === 200 && check.data.database.streams.includes('upgrade/test'), `the old backup opens with its passphrase (${check.status})`)
+  await call('DELETE', '/api/v1/backups/restore')
+  const wrong = await call('POST', '/api/v1/backups/key-upgrade', { passphrase: 'not the passphrase' })
+  must(wrong.status === 401, `a wrong passphrase does not upgrade the key (${wrong.status})`)
+  const up = await call('POST', '/api/v1/backups/key-upgrade', { passphrase: backupPass })
+  view = await call('GET', '/api/v1/backups')
+  must(up.status === 204 && view.data.keyUpgrade === false, `the passphrase upgrades the key (${up.status})`)
+  const next = await call('POST', '/api/v1/backups')
+  must(next.status === 201 && next.data.name !== before.name, `a backup is made with the new key (${next.status})`)
+  const checkNew = await call('POST', `/api/v1/backups/${next.data.name}/check`, { passphrase: backupPass })
+  must(checkNew.status === 200, `it opens with the same passphrase (${checkNew.status})`)
+  await call('DELETE', '/api/v1/backups/restore')
 }

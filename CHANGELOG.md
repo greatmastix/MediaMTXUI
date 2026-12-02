@@ -20,6 +20,10 @@ any add-on file you use, such as `compose.lan.yaml`), then `docker compose pull 
 - **Go 1.27.4** for the sidecar, with security fixes in `net/http` among others, and golang.org/x/net v0.62.0 (with
   crypto, sys, sync and text).
 - seroval 1.7.7 in the web app (two moderate advisories in 1.6.8; the app never serializes untrusted input with it).
+- **Post-quantum encryption for backups** (age 1.4.0, ML-KEM-768 with X25519). New installs get a post-quantum
+  backup key. An existing install keeps backing up with its older X25519 key until an admin enters the backup
+  passphrase once under **Backups → Post-quantum encryption**; older backups keep opening with their passphrase. See
+  [Backups](docs/backups.md#post-quantum-encryption).
 
 ## [1.4.0] - 2026-10-25
 

@@ -3,7 +3,7 @@ module mtxui
 go 1.27.0
 
 require (
-	filippo.io/age v1.3.2
+	filippo.io/age v1.4.0
 	github.com/abema/go-mp4 v1.7.3
 	github.com/bluenviron/mediacommon/v2 v2.9.5
 	github.com/descope/virtualwebauthn v1.0.5

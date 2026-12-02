@@ -42,8 +42,8 @@ These are the properties a report would break; each is enforced by tests or stat
   `/whep/`, `/rtc-session/`) are exempt by design: they ignore the UI's cookies (MediaMTX decides with the client's
   own key, from its `Authorization` header, or with none for reading a public stream), and a page on another site
   can send them an SDP offer, a `PATCH` or a `DELETE` only after a CORS preflight, which they never grant.
-- Backups are encrypted (age, with a scrypt-wrapped key) and are checked before anything of them is used; a restore
-  never takes a path from the archive.
+- Backups are encrypted (age with a post-quantum ML-KEM-768 + X25519 key, itself wrapped with scrypt under the
+  passphrase) and are checked before anything of them is used; a restore never takes a path from the archive.
 
 ## Known limits
 
