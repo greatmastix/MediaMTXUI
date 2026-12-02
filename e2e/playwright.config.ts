@@ -17,7 +17,7 @@ import { defineConfig, devices, type Project } from '@playwright/test'
 const browser = { ...devices['Desktop Chrome'] }
 
 /** Disruptive specs, in the order they run. */
-const serial = ['config', 'live', 'watch', 'recordings', 'backups']
+const serial = ['sso', 'config', 'live', 'watch', 'recordings', 'backups']
 
 const only = process.env.E2E_ONLY ? process.env.E2E_ONLY.split(',') : undefined
 /** The parallel specs picked with E2E_ONLY, or undefined for all of them. */
