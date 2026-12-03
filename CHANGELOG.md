@@ -25,7 +25,7 @@ any add-on file you use, such as `compose.lan.yaml`), then `docker compose pull 
 
 ### Changed
 
-- **MediaMTX 1.22.0** (with 1.21.4's fixes). Among them: SRT and MPEG-TS sources keep their timestamps and read AAC
+- **MediaMTX 1.22.1** (with 1.22.0's and 1.21.4's fixes). Among them: SRT and MPEG-TS sources keep their timestamps and read AAC
   split across packets; RTSP sources in MPEG-TS demux mode reconnect after a drop again; WebRTC peers that fail to
   write are closed instead of hanging; failed holding-screen starts no longer leave work running.
 - **MediaMTX 1.22 checks the config more strictly.** It refuses credentials in `fallback` and `sourceRedirect` URLs,
@@ -46,7 +46,8 @@ any add-on file you use, such as `compose.lan.yaml`), then `docker compose pull 
 - **Go 1.27.4** for the sidecar, with security fixes in `net/http` among others, and golang.org/x/net v0.62.0 (with
   crypto, sys, sync and text).
 - seroval 1.7.7 in the web app (two moderate advisories in 1.6.8; the app never serializes untrusted input with it).
-- MediaMTX 1.22.0's security fixes: a crafted RTMP message could crash MediaMTX (unbounded nesting); RTSP over
+- MediaMTX 1.22's security fixes: WebRTC audio packets arriving out of order or lost could crash MediaMTX (1.22.1);
+  a crafted RTMP message could crash MediaMTX (unbounded nesting); RTSP over
   WebSocket could be made to buffer unbounded memory, and half-open connections were never closed; HLS and WebRTC
   could redirect to another site; the Control API now hides more secrets (SRT passphrases, bearer tokens,
   credentials inside URLs).

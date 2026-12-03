@@ -28,7 +28,7 @@ x-hardened: &hardened
 services:
   mediamtx:
     <<: *hardened
-    image: bluenviron/mediamtx:1.22.0@sha256:2e254bcac81ba26e1d539ceaa7137b13f24c2373955910b0cf8e510321616ecf
+    image: bluenviron/mediamtx:1.22.1@sha256:6f34ff2cb70de9822abf090b51e9a99cebf90f763b764e2364931df9cc27219a
     command: ["/config/mediamtx.yml"]
     init: true # reaps processes started by runOn* hooks
     tmpfs: ["/tmp:size=64m,mode=1777"]

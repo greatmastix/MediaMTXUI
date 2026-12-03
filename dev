@@ -661,11 +661,12 @@ cmd_e2e() {
 
 # Vulnerabilities in MediaMTX's own binary that ./dev audit tolerates, for MTX_TOLERATED_FOR only, and why:
 # GO-2026-6278 (gorilla/websocket v1.5.3 makes client mask keys with a weak PRNG; the fix is an untagged 2024 commit,
-# and MediaMTX's main still has v1.5.3 on 2026-12-02). Traced in 1.22.0's source with govulncheck: MediaMTX is a
+# and MediaMTX's main still has v1.5.3 on 2026-12-02). Traced in 1.22.0's source with govulncheck (1.22.1 has the
+# same gorilla/websocket and gortsplib, checked 2026-12-03): MediaMTX is a
 # WebSocket client only for a path source of rtsp+ws:// or rtsps+ws:// (gortsplib's tunnel); everything else is
 # server side, which never masks. Masking only shields old transparent proxies from attacker-chosen client bytes,
 # and here the client bytes are MediaMTX's own RTSP requests: nothing to steal, no realistic attack.
-MTX_TOLERATED_FOR=1.22.0
+MTX_TOLERATED_FOR=1.22.1
 MTX_TOLERATED=(GO-2026-6278)
 
 # cmd_audit: the checks that need today's advisories. The image is FROM scratch: the CA bundle, the sidecar's two
