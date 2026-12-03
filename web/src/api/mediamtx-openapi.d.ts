@@ -177,7 +177,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * patches an internal user without changing its runtime ID.
+         * patches an internal user.
          * @description All fields are optional. A redacted password retains the previous password.
          */
         patch: operations["configInternalUsersPatch"];
@@ -193,7 +193,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * replaces an internal user without changing its runtime ID.
+         * replaces an internal user.
          * @description Missing fields reset to their zero values. A redacted password retains the previous password.
          */
         post: operations["configInternalUsersReplace"];
