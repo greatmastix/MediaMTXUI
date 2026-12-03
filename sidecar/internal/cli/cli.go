@@ -370,6 +370,9 @@ func SSO(ctx context.Context, c Core, args []string, io IO) int {
 			if cfg.ButtonText != "" {
 				button = ", button " + strconv.Quote(cfg.ButtonText)
 			}
+			if cfg.AutoCreate {
+				button += ", new accounts on first sign-in as " + cfg.AutoRole
+			}
 			fmt.Fprintf(io.Out, "Sign-in with SSO is %s (issuer %s, client %s%s).\n", state, cfg.Issuer, cfg.ClientID, button)
 		}
 		tw := tabwriter.NewWriter(io.Out, 0, 4, 2, ' ', 0)

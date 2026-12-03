@@ -159,4 +159,47 @@ describe('people', () => {
     expect(put?.path).toBe('/api/v1/users/2/password')
     expect(put?.body).toEqual({ password: 'x' })
   })
+
+  it('turns on automatic registration with a role other than admin', async () => {
+    const sso = {
+      issuer: 'https://id.example.com',
+      clientId: 'mtx',
+      buttonText: '',
+      enabled: true,
+      autoCreate: false,
+      autoRole: 'streamer',
+      redirectUrl: 'https://mtx.example.com/sso/callback',
+      linked: 1,
+      detached: 0,
+    }
+    const { calls } = fakeSidecar(
+      { session: adminSession },
+      {
+        'GET /api/v1/users': () => json(200, people),
+        'GET /api/v1/sso': () => json(200, sso),
+        'PUT /api/v1/sso': () => json(200, { ...sso, autoCreate: true, autoRole: 'viewer' }),
+      },
+    )
+    renderApp('/people')
+    const panel = await screen.findByTestId('sso-settings')
+    const user = userEvent.setup()
+    await user.click(within(panel).getByText('Single sign-on'))
+    const form = await within(panel).findByRole('form', { name: 'Single sign-on' })
+    expect(within(form).queryByLabelText("New accounts' role")).not.toBeInTheDocument()
+    await user.click(within(form).getByLabelText(/Create an account on someone's first sign-in/))
+    const role = within(form).getByLabelText("New accounts' role")
+    expect(within(role).queryByRole('option', { name: /Admin/ })).not.toBeInTheDocument()
+    expect(role).toHaveValue('streamer')
+    await user.selectOptions(role, 'viewer')
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
+    expect(await within(form).findByRole('status')).toHaveTextContent('Saved.')
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+      issuer: 'https://id.example.com',
+      clientId: 'mtx',
+      buttonText: '',
+      enabled: true,
+      autoCreate: true,
+      autoRole: 'viewer',
+    })
+  })
 })

@@ -18,6 +18,8 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -51,10 +53,19 @@ type Provider struct {
 	OtherKey      bool // signed with a key the provider does not publish
 	// Requests records the authorization requests' query parameters.
 	Requests []url.Values
+	// Profiles are the people's preferred_username and email claims, by subject; the ID token carries them only
+	// when the sign-in asked for the profile and email scopes, as real providers do.
+	Profiles map[string]Profile
+}
+
+// Profile is what the provider says about a person beyond the subject.
+type Profile struct {
+	Username string
+	Email    string
 }
 
 type grant struct {
-	clientID, redirect, challenge, method, nonce, subject string
+	clientID, redirect, challenge, method, nonce, subject, scope string
 }
 
 // New starts a provider; it stops with the test.
@@ -64,7 +75,7 @@ func New(t *testing.T) *Provider {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := &Provider{ClientID: "mtxui", key: key, codes: map[string]grant{}}
+	p := &Provider{ClientID: "mtxui", key: key, codes: map[string]grant{}, Profiles: map[string]Profile{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", p.discovery)
 	mux.HandleFunc("GET /keys", p.keys)
@@ -107,7 +118,7 @@ func (p *Provider) authorize(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	p.codes[code] = grant{
 		clientID: q.Get("client_id"), redirect: q.Get("redirect_uri"), challenge: q.Get("code_challenge"),
-		method: q.Get("code_challenge_method"), nonce: q.Get("nonce"), subject: q.Get("login_hint"),
+		method: q.Get("code_challenge_method"), nonce: q.Get("nonce"), subject: q.Get("login_hint"), scope: q.Get("scope"),
 	}
 	p.mu.Unlock()
 	cb, _ := url.Parse(q.Get("redirect_uri"))
@@ -141,7 +152,7 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 		fail("invalid_grant")
 		return
 	}
-	idt, err := p.IDToken(g.subject, g.nonce)
+	idt, err := p.IDToken(g.subject, g.nonce, strings.Fields(g.scope)...)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -149,15 +160,22 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"access_token": random(), "token_type": "Bearer", "expires_in": 300, "id_token": idt})
 }
 
-// IDToken signs an ID token for subject with nonce, as the knobs say.
-func (p *Provider) IDToken(subject, nonce string) (string, error) {
+// IDToken signs an ID token for subject with nonce, as the knobs say, with the profile claims the scopes ask for.
+func (p *Provider) IDToken(subject, nonce string, scopes ...string) (string, error) {
 	p.mu.Lock()
 	wrongNonce, wrongAud, wrongIss, expired, otherKey := p.WrongNonce, p.WrongAudience, p.WrongIssuer, p.Expired, p.OtherKey
+	prof := p.Profiles[subject]
 	p.mu.Unlock()
 	now := time.Now()
 	claims := map[string]any{
 		"iss": p.Issuer, "sub": subject, "aud": p.ClientID, "iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
 		"nonce": nonce, "auth_time": now.Unix(),
+	}
+	if slices.Contains(scopes, "profile") && prof.Username != "" {
+		claims["preferred_username"] = prof.Username
+	}
+	if slices.Contains(scopes, "email") && prof.Email != "" {
+		claims["email"] = prof.Email
 	}
 	if wrongNonce {
 		claims["nonce"] = "another"

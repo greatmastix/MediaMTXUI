@@ -272,24 +272,36 @@ func NewFlow() (Flow, error) {
 	return f, nil
 }
 
-func (c *Client) oauth(p *oidc.Provider, clientID string) *oauth2.Config {
+func (c *Client) oauth(p *oidc.Provider, clientID string, scopes ...string) *oauth2.Config {
 	ep := p.Endpoint()
 	ep.AuthStyle = oauth2.AuthStyleInParams // a public client: client_id in the body, no secret
-	return &oauth2.Config{ClientID: clientID, Endpoint: ep, RedirectURL: c.redirect, Scopes: []string{oidc.ScopeOpenID}}
+	return &oauth2.Config{ClientID: clientID, Endpoint: ep, RedirectURL: c.redirect, Scopes: append([]string{oidc.ScopeOpenID}, scopes...)}
 }
 
-// AuthURL is where the browser goes to sign in. fresh asks the provider to authenticate again even if it has a
-// session (prompt=login, max_age=0), for "Confirm it's you".
-func (c *Client) AuthURL(ctx context.Context, issuer, clientID string, f Flow, fresh bool) (string, error) {
+// AuthOptions are a sign-in's extras.
+type AuthOptions struct {
+	// Fresh asks the provider to authenticate again even if it has a session (prompt=login, max_age=0), for
+	// "Confirm it's you".
+	Fresh bool
+	// Profile also asks for the profile and email scopes, so the ID token names the person (automatic registration).
+	Profile bool
+}
+
+// AuthURL is where the browser goes to sign in.
+func (c *Client) AuthURL(ctx context.Context, issuer, clientID string, f Flow, o AuthOptions) (string, error) {
 	p, err := c.Discover(ctx, issuer)
 	if err != nil {
 		return "", err
 	}
 	opts := []oauth2.AuthCodeOption{oauth2.S256ChallengeOption(f.Verifier), oidc.Nonce(f.Nonce)}
-	if fresh {
+	if o.Fresh {
 		opts = append(opts, oauth2.SetAuthURLParam("prompt", "login"), oauth2.SetAuthURLParam("max_age", "0"))
 	}
-	return c.oauth(p, clientID).AuthCodeURL(f.State, opts...), nil
+	var scopes []string
+	if o.Profile {
+		scopes = []string{"profile", "email"}
+	}
+	return c.oauth(p, clientID, scopes...).AuthCodeURL(f.State, opts...), nil
 }
 
 // Identity is who the provider says signed in.
@@ -297,6 +309,10 @@ type Identity struct {
 	Issuer   string
 	Subject  string
 	AuthTime time.Time // zero when the provider did not say
+	// Username and Email are the ID token's preferred_username and email claims, when the provider sent them. They
+	// only name a new account (automatic registration); they never identify anyone.
+	Username string
+	Email    string
 }
 
 // Exchange trades the callback's code for an ID token, with the flow's PKCE verifier, and verifies the token: its
@@ -327,10 +343,12 @@ func (c *Client) Exchange(ctx context.Context, issuer, clientID string, f Flow, 
 		return Identity{}, errors.New("the ID token has no usable subject")
 	}
 	var claims struct {
-		AuthTime int64 `json:"auth_time"`
+		AuthTime int64  `json:"auth_time"`
+		Username string `json:"preferred_username"`
+		Email    string `json:"email"`
 	}
 	_ = idt.Claims(&claims)
-	id := Identity{Issuer: issuer, Subject: idt.Subject}
+	id := Identity{Issuer: issuer, Subject: idt.Subject, Username: claims.Username, Email: claims.Email}
 	if claims.AuthTime > 0 {
 		id.AuthTime = time.Unix(claims.AuthTime, 0)
 	}

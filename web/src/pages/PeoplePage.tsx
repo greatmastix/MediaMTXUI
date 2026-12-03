@@ -145,6 +145,8 @@ function SingleSignOnForm({ settings: s }: { settings: SSOSettings }) {
   const [clientId, setClientId] = useState(s.clientId)
   const [buttonText, setButtonText] = useState(s.buttonText)
   const [enabled, setEnabled] = useState(s.enabled)
+  const [autoCreate, setAutoCreate] = useState(s.autoCreate)
+  const [autoRole, setAutoRole] = useState(s.autoRole)
   const save = useMutation({
     mutationFn: () =>
       saveSSOSettings({
@@ -152,6 +154,8 @@ function SingleSignOnForm({ settings: s }: { settings: SSOSettings }) {
         clientId: clientId.trim(),
         buttonText: buttonText.trim(),
         enabled,
+        autoCreate,
+        autoRole,
       }),
     onSuccess: async (next) => {
       queryClient.setQueryData(ssoSettingsQuery.queryKey, next)
@@ -170,10 +174,11 @@ function SingleSignOnForm({ settings: s }: { settings: SSOSettings }) {
     >
       <p className="text-muted-foreground">
         Lets people sign in with your identity provider (OpenID Connect) instead of a password. Each
-        person links their own account on their Account page; nobody is created and roles stay here.
-        Once someone is linked, SSO is the only way they sign in: their password, authenticator app
-        and passkeys are kept but refused. If the provider fails, run{' '}
-        <code className="font-mono">mtxui sso disable</code> on the server to switch it off.
+        person links their own account on their Account page, or, with automatic registration on,
+        gets one on their first sign-in. Roles stay here. Once someone is linked, SSO is the only
+        way they sign in: their password, authenticator app and passkeys are kept but refused. If
+        the provider fails, run <code className="font-mono">mtxui sso disable</code> on the server
+        to switch it off.
       </p>
       <p>
         At the provider, add a <strong>public</strong> client (no secret, PKCE) with this redirect
@@ -235,6 +240,45 @@ function SingleSignOnForm({ settings: s }: { settings: SSOSettings }) {
         />
         <span>Offer &quot;{ssoButtonText(buttonText)}&quot;</span>
       </label>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={autoCreate}
+          onChange={(e) => {
+            setAutoCreate(e.target.checked)
+          }}
+        />
+        <span>Create an account on someone&apos;s first sign-in (automatic registration)</span>
+      </label>
+      {autoCreate && (
+        <div className="space-y-2 ps-6">
+          <label className="block max-w-md space-y-1">
+            <span className="font-medium">New accounts&apos; role</span>
+            <select
+              className={fieldClass}
+              value={autoRole}
+              onChange={(e) => {
+                setAutoRole(e.target.value as SSOSettings['autoRole'])
+              }}
+            >
+              {roles
+                .filter((r) => r.value !== 'admin')
+                .map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <p className="text-muted-foreground">
+            Anyone your provider lets sign in to this client gets an account, so decide there who
+            may. The name comes from the provider; a name already taken here gets a number, and an
+            existing account is never taken over. Removing someone here does not stop them: they get
+            a new account on their next sign-in, so disable them instead, or remove them at the
+            provider.
+          </p>
+        </div>
+      )}
       {s.linked + s.detached > 0 && (
         <p className="text-muted-foreground">
           {String(s.linked)} linked

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 	"time"
 )
 
@@ -16,6 +17,9 @@ type SSOConfig struct {
 	// ButtonText is the sign-in button's whole text; empty means "Sign in with SSO".
 	ButtonText string
 	Enabled    bool
+	// AutoCreate makes a first sign-in by someone without an account create one, with AutoRole (D16).
+	AutoCreate bool
+	AutoRole   string // streamer, viewer or operator; never admin
 	UpdatedAt  time.Time
 }
 
@@ -42,10 +46,10 @@ var ErrSSOSubjectTaken = errors.New("this SSO account is linked to another perso
 func (s *Store) SSOConfig(ctx context.Context) (SSOConfig, error) {
 	var c SSOConfig
 	var updated int64
-	err := s.db.QueryRowContext(ctx, `SELECT issuer, client_id, button_text, enabled, updated_at FROM sso_config WHERE id = 1`).
-		Scan(&c.Issuer, &c.ClientID, &c.ButtonText, &c.Enabled, &updated)
+	err := s.db.QueryRowContext(ctx, `SELECT issuer, client_id, button_text, enabled, auto_create, auto_role, updated_at
+		FROM sso_config WHERE id = 1`).Scan(&c.Issuer, &c.ClientID, &c.ButtonText, &c.Enabled, &c.AutoCreate, &c.AutoRole, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
-		return SSOConfig{}, nil
+		return SSOConfig{AutoRole: "streamer"}, nil
 	}
 	if err != nil {
 		return SSOConfig{}, err
@@ -54,11 +58,16 @@ func (s *Store) SSOConfig(ctx context.Context) (SSOConfig, error) {
 	return c, nil
 }
 
-// SetSSOConfig saves the provider's settings.
+// SetSSOConfig saves the provider's settings. An empty AutoRole means streamer.
 func (s *Store) SetSSOConfig(ctx context.Context, c SSOConfig) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO sso_config (id, issuer, client_id, button_text, enabled, updated_at) VALUES (1, ?, ?, ?, ?, ?)
+	if c.AutoRole == "" {
+		c.AutoRole = "streamer"
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO sso_config (id, issuer, client_id, button_text, enabled, auto_create, auto_role, updated_at)
+		VALUES (1, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET issuer = excluded.issuer, client_id = excluded.client_id, button_text = excluded.button_text,
-		enabled = excluded.enabled, updated_at = excluded.updated_at`, c.Issuer, c.ClientID, c.ButtonText, c.Enabled, ms(s.now()))
+		enabled = excluded.enabled, auto_create = excluded.auto_create, auto_role = excluded.auto_role, updated_at = excluded.updated_at`,
+		c.Issuer, c.ClientID, c.ButtonText, c.Enabled, c.AutoCreate, c.AutoRole, ms(s.now()))
 	return err
 }
 
@@ -141,6 +150,60 @@ func (s *Store) LinkSSO(ctx context.Context, l SSOLink) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// CreateSSOUser creates an account for a subject that signed in with SSO and has none (D16), linked to it, in one
+// transaction. The account has no password (it signs in with SSO only). The username is name, or name-2, name-3 and
+// so on when it is taken: an existing account is never joined. A subject linked meanwhile is refused
+// (ErrSSOSubjectTaken).
+func (s *Store) CreateSSOUser(ctx context.Context, name, role string, l SSOLink) (User, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return User{}, err
+	}
+	defer tx.Rollback() //nolint:errcheck // after Commit, a no-op
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM sso_links WHERE issuer = ? AND subject = ?`, l.Issuer, l.Subject).Scan(&n); err != nil {
+		return User{}, err
+	}
+	if n > 0 {
+		return User{}, ErrSSOSubjectTaken
+	}
+	username := ""
+	for i := 1; i <= 100 && username == ""; i++ {
+		cand := name
+		if i > 1 {
+			suffix := "-" + strconv.Itoa(i)
+			cand = name[:min(len(name), 32-len(suffix))] + suffix
+		}
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM users WHERE username = ?`, cand).Scan(&n); err != nil {
+			return User{}, err
+		}
+		if n == 0 {
+			username = cand
+		}
+	}
+	if username == "" {
+		return User{}, ErrExists
+	}
+	now := s.now()
+	res, err := tx.ExecContext(ctx, `INSERT INTO users (username, password_hash, role, created_at, updated_at) VALUES (?, '', ?, ?, ?)`,
+		username, role, ms(now), ms(now))
+	if err != nil {
+		return User{}, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return User{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO sso_links (user_id, issuer, client_id, subject, linked_at, last_used_at)
+		VALUES (?, ?, ?, ?, ?, ?)`, id, l.Issuer, l.ClientID, l.Subject, ms(now), ms(now)); err != nil {
+		return User{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return User{}, err
+	}
+	return User{ID: id, Username: username, Role: role, CreatedAt: now, UpdatedAt: now}, nil
 }
 
 // UnlinkSSO removes a user's link (ErrNotFound when they had none).

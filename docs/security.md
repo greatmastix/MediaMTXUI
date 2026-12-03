@@ -42,14 +42,18 @@ viewer changing settings). An admin can change everything by design; the host an
   that started it, and used once; the code from the callback is worthless without the PKCE verifier, which never
   leaves the sidecar. The web app takes code and state out of the address bar and posts them to the API, so
   finishing is a same-origin, CSRF-checked, audited request. People link only their own account, after a successful
-  round trip; SSO creates nobody and an unknown identity is refused. Once linked, SSO is the only way that person
+  round trip; an unknown identity is refused, unless an admin switched on automatic registration (off by default):
+  then its first sign-in creates a new account with the role the admin chose (streamer, viewer or operator; admin is
+  refused by the API and the database), linked to the identity's subject. It is named from the provider's
+  `preferred_username` or email, made valid, with a number added if the name is taken: an existing account is never
+  joined by name or email, and an identity linked under other settings gets no second account. Once linked, SSO is the only way that person
   signs in or confirms: password, passkey, authenticator app and reset codes are refused (said only after the right
   password), their other sessions end, and nothing is deleted. A link counts only while SSO is on with the issuer and
   client ID it was made with. `mtxui sso disable` (audited as `cli`) switches SSO off so stored credentials work
   again.
   *Evidence:* `TestSSOOffByDefault`, `TestSSOSettings`, `TestSSOLinkReplacesOtherLogins`, `TestSSOFlowBinding`,
-  `TestSSODetachAndUnlink` (internal/app), `TestRoundTrip`, `TestExchangeRefusals`, `TestCheckIssuer`,
-  `TestGuardedFetches` (internal/sso), `TestSSO` (internal/cli), `TestMigrationToSSO` (internal/store), the e2e test
+  `TestSSODetachAndUnlink`, `TestSSOAutoCreate`, `TestSSOUsername` (internal/app), `TestRoundTrip`, `TestExchangeRefusals`, `TestCheckIssuer`,
+  `TestGuardedFetches` (internal/sso), `TestSSO` (internal/cli), `TestMigrationToSSO`, `TestMigrationToSSOAutoCreate`, `TestCreateSSOUser` (internal/store), the e2e test
   "sign in with SSO" against Dex.
 - [x] **First setup** needs a one-time token printed by `docker compose exec sidecar /mtxui setup-token`, and runs
   once, atomically. Invitations are one-time join codes.
@@ -244,7 +248,8 @@ Decisions, and limits we accept, so you can judge them for your setup.
   own network or cloud metadata services. If your LAN holds services that must not receive a stream, give streamer
   accounts only to people you trust with that.
 - **Single sign-on trusts the provider.** Whoever controls a linked identity at the provider controls that account
-  here; protect the provider accordingly. Whether "Confirm it's you" with SSO asks for the passkey or password again
+  here; protect the provider accordingly. With automatic registration on, the provider also decides who gets an
+  account: everyone it lets sign in to this client does, so limit the client to a group there. Whether "Confirm it's you" with SSO asks for the passkey or password again
   is the provider's decision: the sidecar asks it to (`prompt=login`, `max_age=0`) and accepts a fresh round trip.
   The provider's callback URL carries the single-use code and the state, so a reverse proxy's access log records
   them (and the browser's next requests may carry them as `Referer`); they are useless by then, and without this

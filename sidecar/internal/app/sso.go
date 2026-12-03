@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"mtxui/internal/audit"
+	"mtxui/internal/auth"
 	"mtxui/internal/auth/clientip"
 	"mtxui/internal/sso"
 	"mtxui/internal/store"
@@ -150,7 +151,7 @@ func (s *Server) beginSSO(w http.ResponseWriter, r *http.Request, f ssoFlow, fre
 		return
 	}
 	f.binding, f.issuer, f.clientID = bindingHash(v), cfg.Issuer, cfg.ClientID
-	u, err := s.d.SSO.AuthURL(ctx, cfg.Issuer, cfg.ClientID, f.flow, fresh)
+	u, err := s.d.SSO.AuthURL(ctx, cfg.Issuer, cfg.ClientID, f.flow, sso.AuthOptions{Fresh: fresh, Profile: cfg.AutoCreate && f.purpose == "login"})
 	if err != nil {
 		s.d.Log.Warn("sso: the provider cannot be reached", "issuer", cfg.Issuer, "err", err)
 		writeError(w, http.StatusBadGateway, "sso_provider", "The identity provider cannot be reached. Try again later.")
@@ -334,10 +335,18 @@ func (s *Server) ssoFinishLogin(w http.ResponseWriter, r *http.Request, cfg stor
 	ctx := r.Context()
 	l, err := s.d.Store.SSOLinkBySubject(ctx, cfg.Issuer, id.Subject)
 	var u store.User
-	if err == nil && l.Active(cfg) {
+	switch {
+	case err == nil && l.Active(cfg):
 		u, err = s.d.Store.UserByID(ctx, l.UserID)
-	} else if err == nil {
+	case err == nil:
+		// Linked under other settings: the person has an account here and relinks it; never a second one.
 		err = store.ErrNotFound
+	case errors.Is(err, store.ErrNotFound) && cfg.AutoCreate:
+		u, err = s.ssoCreateUser(ctx, cfg, id)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "internal", "Cannot create your account here. Ask an admin.")
+			return
+		}
 	}
 	if err != nil || u.Disabled {
 		audit.Set(ctx, "", "(unlinked SSO account)", map[string]any{"result": "not linked"})
@@ -408,6 +417,53 @@ func (s *Server) ssoFinishStepUp(w http.ResponseWriter, r *http.Request, cur *cu
 	writeJSON(w, http.StatusOK, SSOFinish{Purpose: f.purpose, ReturnTo: f.returnTo, VerifiedAt: &now})
 }
 
+// ssoCreateUser creates the account of someone who signed in with SSO for the first time (automatic registration,
+// D16), with the role the settings name (never admin), linked to their subject. The username comes from the provider
+// (preferred_username, else the email's local part), made valid; a taken name gets a number: an existing account is
+// never joined, whatever its name or email.
+func (s *Server) ssoCreateUser(ctx context.Context, cfg store.SSOConfig, id sso.Identity) (store.User, error) {
+	role := cfg.AutoRole
+	if !validAutoRole(role) {
+		role = string(auth.RoleStreamer)
+	}
+	u, err := s.d.Store.CreateSSOUser(ctx, ssoUsername(id), role,
+		store.SSOLink{Issuer: cfg.Issuer, ClientID: cfg.ClientID, Subject: id.Subject})
+	if err != nil {
+		s.d.Log.Error("sso: automatic registration", "err", err)
+		audit.Set(ctx, "", "", map[string]any{"result": "account not created"})
+		return store.User{}, err
+	}
+	audit.Set(ctx, "", u.Username, map[string]any{"created": true, "role": u.Role})
+	s.d.Log.Info("sso: account created on first sign-in", "user", u.Username, "role", u.Role)
+	return u, nil
+}
+
+var reUsernameRun = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+
+// ssoUsername makes a valid username from what the provider said: its preferred_username, else the email's local
+// part, else "sso-user". Characters a username cannot have become hyphens; it starts with a letter or digit and is
+// cut to leave room for a number.
+func ssoUsername(id sso.Identity) string {
+	for _, cand := range []string{id.Username, strings.SplitN(id.Email, "@", 2)[0]} {
+		name := reUsernameRun.ReplaceAllString(cand, "-")
+		name = strings.TrimLeft(name, "._-")
+		if len(name) > 28 {
+			name = name[:28]
+		}
+		name = strings.TrimRight(name, "._-")
+		if auth.ValidateUsername(name) == nil {
+			return name
+		}
+	}
+	return "sso-user"
+}
+
+// validAutoRole reports whether role may be given by automatic registration: any role but admin.
+func validAutoRole(role string) bool {
+	r, err := auth.ParseRole(role)
+	return err == nil && r != auth.RoleAdmin
+}
+
 // accountSSOUnlink removes the signed-in person's own link: their stored password (and second factors) sign them in
 // again.
 func (s *Server) accountSSOUnlink(w http.ResponseWriter, r *http.Request) {
@@ -445,6 +501,8 @@ type SSOSettings struct {
 	ClientID    string `json:"clientId"`
 	ButtonText  string `json:"buttonText"` // the sign-in button's text; empty means "Sign in with SSO"
 	Enabled     bool   `json:"enabled"`
+	AutoCreate  bool   `json:"autoCreate"`  // a first sign-in by someone without an account creates one (D16)
+	AutoRole    string `json:"autoRole"`    // the new accounts' role: streamer, viewer or operator
 	RedirectURL string `json:"redirectUrl"` // to register at the provider
 	Linked      int    `json:"linked"`      // people whose link counts under these settings
 	Detached    int    `json:"detached"`    // links made under other settings: they count again only after relinking
@@ -459,7 +517,10 @@ func (s *Server) ssoSettings(ctx context.Context) (SSOSettings, error) {
 	if err != nil {
 		return SSOSettings{}, err
 	}
-	out := SSOSettings{Issuer: cfg.Issuer, ClientID: cfg.ClientID, ButtonText: cfg.ButtonText, Enabled: cfg.Enabled}
+	out := SSOSettings{
+		Issuer: cfg.Issuer, ClientID: cfg.ClientID, ButtonText: cfg.ButtonText, Enabled: cfg.Enabled,
+		AutoCreate: cfg.AutoCreate, AutoRole: cfg.AutoRole,
+	}
 	if s.d.SSO != nil {
 		out.RedirectURL = s.d.SSO.RedirectURL()
 	}
@@ -512,9 +573,14 @@ func (s *Server) ssoSettingsPut(w http.ResponseWriter, r *http.Request) {
 		ClientID   string `json:"clientId"`
 		ButtonText string `json:"buttonText"`
 		Enabled    bool   `json:"enabled"`
+		AutoCreate bool   `json:"autoCreate"`
+		AutoRole   string `json:"autoRole"`
 	}
 	if !decodeJSON(w, r, &body) {
 		return
+	}
+	if body.AutoRole == "" {
+		body.AutoRole = string(auth.RoleStreamer)
 	}
 	body.Issuer, body.ClientID = strings.TrimSpace(body.Issuer), strings.TrimSpace(body.ClientID)
 	body.ButtonText = strings.Join(strings.Fields(body.ButtonText), " ")
@@ -524,9 +590,19 @@ func (s *Server) ssoSettingsPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audit.Set(ctx, "sso.settings", body.Issuer, map[string]any{
-		"from": map[string]any{"issuer": before.Issuer, "clientId": before.ClientID, "buttonText": before.ButtonText, "enabled": before.Enabled},
-		"to":   map[string]any{"issuer": body.Issuer, "clientId": body.ClientID, "buttonText": body.ButtonText, "enabled": body.Enabled},
+		"from": map[string]any{
+			"issuer": before.Issuer, "clientId": before.ClientID, "buttonText": before.ButtonText, "enabled": before.Enabled,
+			"autoCreate": before.AutoCreate, "autoRole": before.AutoRole,
+		},
+		"to": map[string]any{
+			"issuer": body.Issuer, "clientId": body.ClientID, "buttonText": body.ButtonText, "enabled": body.Enabled,
+			"autoCreate": body.AutoCreate, "autoRole": body.AutoRole,
+		},
 	})
+	if !validAutoRole(body.AutoRole) {
+		writeError(w, http.StatusBadRequest, "invalid", "New accounts get the streamer, viewer or operator role, never admin.")
+		return
+	}
 	if !validSSOButton(body.ButtonText) {
 		writeError(w, http.StatusBadRequest, "invalid", "The button text is at most 60 characters, letters and punctuation only.")
 		return
@@ -549,7 +625,10 @@ func (s *Server) ssoSettingsPut(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	cfg := store.SSOConfig{Issuer: body.Issuer, ClientID: body.ClientID, ButtonText: body.ButtonText, Enabled: body.Enabled}
+	cfg := store.SSOConfig{
+		Issuer: body.Issuer, ClientID: body.ClientID, ButtonText: body.ButtonText, Enabled: body.Enabled,
+		AutoCreate: body.AutoCreate, AutoRole: body.AutoRole,
+	}
 	if err := s.d.Store.SetSSOConfig(ctx, cfg); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "Cannot save the SSO settings.")
 		return

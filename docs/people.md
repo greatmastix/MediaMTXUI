@@ -188,8 +188,9 @@ with `MTXUI_SESSION_IDLE_TIMEOUT` and `MTXUI_SESSION_MAX_AGE` (see [Sidecar conf
 ## Single sign-on
 
 Optional, and off until an admin sets it up. If you run an OpenID Connect identity provider (Pocket ID, Authentik,
-Keycloak, Dex and the like), people can sign in with it instead of a password. Nothing else changes: nobody is created
-by it, roles and stream ownership stay here, and everyone who does not link their account signs in as before.
+Keycloak, Dex and the like), people can sign in with it instead of a password. Nothing else changes: roles and stream
+ownership stay here, and everyone who does not link their account signs in as before. Nobody is created by it unless
+you switch on [automatic registration](#automatic-registration).
 
 ### Setting it up (admins)
 
@@ -223,7 +224,27 @@ back signed in with SSO. From then on:
 - Nothing is deleted: your password, authenticator app and passkeys stay, and work again if you **Unlink**.
 
 Each identity at the provider can be linked to one person here. An identity nobody linked is refused ("This SSO
-account is not linked to anyone here").
+account is not linked to anyone here"), unless automatic registration is on.
+
+### Automatic registration
+
+Optional, and off by default. Tick **Create an account on someone's first sign-in** under **People → Single
+sign-on** and pick **New accounts' role** (Streamer, the default, Viewer or Operator; never Admin). From then on,
+someone the provider signs in who has no account here gets one on their first sign-in, linked to their identity at the
+provider, and is signed in. A Streamer sees nothing until you give them streams; you change roles on **People** as
+usual.
+
+- **The provider decides who gets in.** Everyone it lets sign in to this client gets an account, so limit the client
+  to a group there (Pocket ID: the client's allowed user groups).
+- **The name** comes from the provider: its username (`preferred_username`), else the part of the email before the
+  `@`, with characters a username cannot have turned into `-`. A name already taken here gets a number (`michael-2`).
+  An existing account is never taken over, whatever its name or email: someone who already has an account links it
+  on their Account page instead.
+- **The new account has no password**; it signs in with SSO only. If SSO is switched off, give them one with **Set
+  password** or a join code.
+- **Removing someone here does not keep them out**: they get a new account on their next sign-in. **Disable** them
+  instead, or remove them at the provider.
+- Creating an account is recorded in the audit log, on the sign-in's entry (`created`, with the role).
 
 ### Unlinking, and when the provider fails
 

@@ -53,7 +53,7 @@ func begin(t *testing.T, c *sso.Client, p *ssotest.Provider, fresh bool) (sso.Fl
 	if err != nil {
 		t.Fatal(err)
 	}
-	u, err := c.AuthURL(context.Background(), p.Issuer, p.ClientID, f, fresh)
+	u, err := c.AuthURL(context.Background(), p.Issuer, p.ClientID, f, sso.AuthOptions{Fresh: fresh})
 	if err != nil {
 		t.Fatal(err)
 	}

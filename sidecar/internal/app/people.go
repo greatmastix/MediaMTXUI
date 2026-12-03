@@ -105,6 +105,9 @@ func (s *Server) usersList(w http.ResponseWriter, r *http.Request) {
 				p.SSO = "active"
 			}
 		}
+		if p.SSO == "active" {
+			p.Pending = false // signs in with SSO; no password to set (an account SSO created has none)
+		}
 		if p.Pending {
 			p.JoinExpires, _ = s.d.Store.JoinCodeExpiry(ctx, u.ID)
 		}

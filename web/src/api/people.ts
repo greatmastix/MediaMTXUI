@@ -71,6 +71,8 @@ export const ssoSettingsSchema = z.object({
   clientId: z.string(),
   buttonText: z.string(),
   enabled: z.boolean(),
+  autoCreate: z.boolean(),
+  autoRole: z.enum(['streamer', 'viewer', 'operator']),
   redirectUrl: z.string(),
   linked: z.number(),
   detached: z.number(),
@@ -87,6 +89,8 @@ export const saveSSOSettings = (body: {
   clientId: string
   buttonText: string
   enabled: boolean
+  autoCreate: boolean
+  autoRole: SSOSettings['autoRole']
 }) => request('PUT', '/api/v1/sso', ssoSettingsSchema, body)
 
 export const personSessionsQuery = (id: number) =>

@@ -18,8 +18,9 @@ any add-on file you use, such as `compose.lan.yaml`), then `docker compose pull 
   Authentik, Keycloak, Dex…), an admin sets it up under **People → Single sign-on** (issuer URL and client ID of a
   public client; no secret; optionally the sign-in button's text, such as "Login with example.com").
   People link their own account on their **Account** page; from then on SSO is the only way they sign in and
-  confirm admin-level changes, and their other sessions end. Nobody is created by SSO and roles stay in
-  MediaMTX UI. Admins unlink people; if the provider fails, `docker compose exec sidecar /mtxui sso disable`
+  confirm admin-level changes, and their other sessions end. Roles stay in MediaMTX UI. Optionally, **automatic
+  registration** creates an account on someone's first sign-in, with the role you choose (Streamer by default, never
+  Admin); an existing account is never taken over, and a taken name gets a number. Admins unlink people; if the provider fails, `docker compose exec sidecar /mtxui sso disable`
   gives everyone their password back. Nothing changes until it is set up. See
   [People and access](docs/people.md#single-sign-on).
 
