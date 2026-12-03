@@ -46,6 +46,9 @@ any add-on file you use, such as `compose.lan.yaml`), then `docker compose pull 
   the sidecar connects to (never the server itself, the stack's network or cloud metadata). Its callback URL carries
   the protocol's single-use code and state, which are bound to the browser that started the sign-in and to a key
   that never leaves the sidecar (PKCE). See [Security](docs/security.md#sign-in-and-sessions).
+- go-jose 4.1.6, which checks the provider's sign-in tokens: an oversized RSA key in the provider's key set could tie
+  up the sidecar's CPU (GHSA-mgcc-cww5-fp2q; keys are now capped at 4096 bits), and malformed tokens could crash it
+  or slip through looser date and curve checks.
 - **Go 1.27.4** for the sidecar, with security fixes in `net/http` among others, and golang.org/x/net v0.62.0 (with
   crypto, sys, sync and text).
 - seroval 1.7.7 in the web app (two moderate advisories in 1.6.8; the app never serializes untrusted input with it).
